@@ -79,7 +79,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 249778b569da68649b50588cd0e19581, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponVisual
-  m_MuzzlePoint: {fileID: 0}
+  m_MuzzlePoint: {fileID: 2140902503979477597}
   m_RecoilPivot: {fileID: 2406005391904502296}
   m_RecoilDistance: 0.08
   m_RecoilRecoverySpeed: 12

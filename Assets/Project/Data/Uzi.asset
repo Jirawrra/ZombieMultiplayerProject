@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f38959095b51824bbc0de6cd65dc5fd, type: 3}
+  m_Name: Uzi
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponData
+  WeaponPrefab: {fileID: 2153313441399664257, guid: 7bccb5cef5989cb48b1d9d2c7285d202, type: 3}
+  WeaponName: Uzi
+  Damage: 25
+  FireRate: 0.02
+  ShootRange: 15
+  MaxAmmo: 300
+  StartingAmmo: 60
+  AmmoPickupAmount: 30
+  KnockbackForce: 2.5
+  KnockbackDuration: 0.15
+  MuzzleFlashPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
+  TracerMaterial: {fileID: 2100000, guid: f2365145a67c3d2469ac79393affea26, type: 2}
+  ImpactEffectPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
+  RecoilDistance: 0.08
+  RecoilRecoverySpeed: 12

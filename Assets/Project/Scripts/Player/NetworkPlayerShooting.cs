@@ -5,22 +5,18 @@ using UnityEngine.InputSystem;
 
 public class NetworkPlayerShooting : NetworkBehaviour
 {
-    [Header("Shooting")]
-    [SerializeField] private float m_ShootRange = 20f;
-    [SerializeField] private float m_FireRate = 0.25f;
-    [SerializeField] private float m_ShootHeight = 0.8f;
-    [SerializeField] private LayerMask m_ShootMask;
+    [Header("References")]
+    [SerializeField] private PlayerWeaponManager m_WeaponManager;
 
+    [Header("Shooting")]
+    [SerializeField] private float m_ShootHeight = 0.8f;
 
     [Header("Aiming")]
     [SerializeField] private LayerMask m_GroundMask;
 
     [Header("Visual Effects")]
     [SerializeField] private GameObject m_TracerPrefab;
-    [SerializeField] private GameObject m_MuzzleFlashPrefab;
-
-    [Header("Weapon")]
-    [SerializeField] private WeaponVisual m_WeaponVisual;
+    [SerializeField] private GameObject m_DefaultMuzzleFlashPrefab;
 
     private Camera m_MainCamera;
     private float m_NextLocalFireTime;
@@ -39,84 +35,120 @@ public class NetworkPlayerShooting : NetworkBehaviour
         if (Mouse.current == null)
             return;
 
+        if (m_WeaponManager == null)
+            return;
+
         if (m_MainCamera == null)
             m_MainCamera = Camera.main;
 
         if (m_MainCamera == null)
             return;
 
-        Ray mouseRay = m_MainCamera.ScreenPointToRay(
-            Mouse.current.position.ReadValue()
-        );
+        UpdateAim();
 
-        if (!Physics.Raycast(
-                mouseRay,
-                out RaycastHit groundHit,
-                500f,
-                m_GroundMask,
-                QueryTriggerInteraction.Ignore))
-        {
+        if (!Mouse.current.leftButton.wasPressedThisFrame)
             return;
-        }
 
-        Vector3 aimDirection = groundHit.point - transform.position;
-        aimDirection.y = 0f;
+        WeaponData weaponData = m_WeaponManager.EquippedWeaponData;
+
+        if (weaponData == null)
+            return;
+
+        if (Time.time < m_NextLocalFireTime)
+            return;
+
+        m_NextLocalFireTime = Time.time + weaponData.FireRate;
+
+        Vector3 aimDirection = GetAimDirection();
+
+        if (aimDirection.sqrMagnitude < 0.001f)
+            return;
+
+        ShootServerRpc(aimDirection);
+    }
+
+    private void UpdateAim()
+    {
+        Vector3 aimDirection = GetAimDirection();
 
         if (aimDirection.sqrMagnitude < 0.001f)
             return;
 
         transform.rotation = Quaternion.LookRotation(aimDirection);
+    }
 
-        if (Mouse.current.leftButton.wasPressedThisFrame &&
-            Time.time >= m_NextLocalFireTime)
+    private Vector3 GetAimDirection()
+    {
+        Ray mouseRay = m_MainCamera.ScreenPointToRay(
+            Mouse.current.position.ReadValue()
+        );
+
+        if (!Physics.Raycast(
+            mouseRay,
+            out RaycastHit groundHit,
+            500f,
+            m_GroundMask,
+            QueryTriggerInteraction.Ignore))
         {
-            m_NextLocalFireTime = Time.time + m_FireRate;
-            ShootServerRpc(aimDirection.normalized);
+            return Vector3.zero;
         }
+
+        Vector3 direction = groundHit.point - transform.position;
+        direction.y = 0f;
+
+        return direction.normalized;
     }
 
     [Rpc(SendTo.Server)]
     private void ShootServerRpc(Vector3 aimDirection)
     {
+        if (m_WeaponManager == null)
+            return;
+
+        WeaponData weaponData = m_WeaponManager.EquippedWeaponData;
+
+        if (weaponData == null || weaponData.FireRate <= 0f)
+            return;
+
         if (Time.time < m_NextServerFireTime)
             return;
 
         if (aimDirection.sqrMagnitude < 0.001f)
             return;
 
+        // The server decides whether this shot is allowed.
+        if (!m_WeaponManager.TryConsumeEquippedAmmo())
+            return;
+
         aimDirection.y = 0f;
         aimDirection.Normalize();
 
-        m_NextServerFireTime = Time.time + m_FireRate;
+        m_NextServerFireTime = Time.time + weaponData.FireRate;
 
-        // Get the weapon's muzzle position.
-        Vector3 shootOrigin = GetShootOrigin(aimDirection);
+        WeaponVisual weaponVisual =
+            m_WeaponManager.EquippedWeaponVisual;
 
-        if (m_WeaponVisual != null &&
-            m_WeaponVisual.MuzzlePoint != null)
-        {
-            shootOrigin = m_WeaponVisual.MuzzlePoint.position;
-        }
-        else
-        {
-            shootOrigin =
-                transform.position + Vector3.up * m_ShootHeight;
-        }
+        Vector3 shootOrigin = weaponVisual != null &&
+                              weaponVisual.MuzzlePoint != null
+            ? weaponVisual.MuzzlePoint.position
+            : transform.position + Vector3.up * m_ShootHeight;
 
         Vector3 endPosition =
-             shootOrigin + aimDirection * m_ShootRange;
+            shootOrigin + aimDirection * weaponData.ShootRange;
 
-        // Server performs hit detection.
+        bool hitTarget = false;
+        Vector3 hitNormal = Vector3.zero;
 
         if (Physics.Raycast(
-                shootOrigin,
-                aimDirection,
-                out RaycastHit hit,
-                m_ShootRange,
-                m_ShootMask,
-                QueryTriggerInteraction.Ignore))
+            shootOrigin,
+            aimDirection,
+            out RaycastHit hit,
+            weaponData.ShootRange,
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore))
         {
             endPosition = hit.point;
+            hitNormal = hit.normal;
 
             IDamageable damageable =
                 hit.collider.GetComponentInParent<IDamageable>();
@@ -124,55 +156,89 @@ public class NetworkPlayerShooting : NetworkBehaviour
             IKnockbackReceiver knockback =
                 hit.collider.GetComponentInParent<IKnockbackReceiver>();
 
-            if (knockback != null)
+            if (damageable != null && knockback != null)
             {
-                knockback.ApplyKnockback(aimDirection);
-            }
+                int damage = Mathf.RoundToInt(weaponData.Damage);
 
-            if (damageable != null)
-            {
-                damageable.TakeDamage(25);
-            }
+                knockback.ApplyKnockback(
+                    aimDirection,
+                    weaponData.KnockbackForce,
+                    weaponData.KnockbackDuration,
+                    () =>
+                    {
+                        if (damageable != null)
+                            damageable.TakeDamage(damage);
+                    }
+                );
 
-            if (damageable != null || knockback != null)
-            {
-                Debug.Log($"Player {OwnerClientId} hit a damageable target.");
+                hitTarget = true;
             }
             else
             {
-                Debug.Log($"Player {OwnerClientId} hit: {hit.collider.name}");
+                if (damageable != null)
+                {
+                    damageable.TakeDamage(
+                        Mathf.RoundToInt(weaponData.Damage)
+                    );
+
+                    hitTarget = true;
+                }
+
+                if (knockback != null)
+                {
+                    knockback.ApplyKnockback(
+                        aimDirection,
+                        weaponData.KnockbackForce
+                    );
+
+                    hitTarget = true;
+                }
             }
         }
-        else
-        {
-            Debug.Log($"Player {OwnerClientId} fired and missed.");
-        }
 
-        // Broadcast visual effects to all clients.
+        int weaponIndex = m_WeaponManager.EquippedWeaponIndex;
+
         ShowShotEffectsRpc(
             shootOrigin,
             endPosition,
-            aimDirection
+            aimDirection,
+            hitNormal,
+            hitTarget,
+            weaponIndex,
+            weaponData.RecoilDistance
         );
     }
+
 
     [Rpc(SendTo.ClientsAndHost)]
     private void ShowShotEffectsRpc(
         Vector3 startPosition,
         Vector3 endPosition,
-        Vector3 aimDirection)
+        Vector3 aimDirection,
+        Vector3 hitNormal,
+        bool hitTarget,
+        int weaponIndex,
+        float recoilDistance)
     {
-        // Spawn muzzle flash at the weapon barrel.
-        if (m_MuzzleFlashPrefab != null)
+        WeaponData weaponData =
+            m_WeaponManager != null
+                ? m_WeaponManager.GetWeaponData(weaponIndex)
+                : null;
+
+        GameObject muzzleFlashPrefab =
+            weaponData != null && weaponData.MuzzleFlashPrefab != null
+                ? weaponData.MuzzleFlashPrefab
+                : m_DefaultMuzzleFlashPrefab;
+
+        if (muzzleFlashPrefab != null)
         {
             Instantiate(
-                m_MuzzleFlashPrefab,
+                muzzleFlashPrefab,
                 startPosition,
                 Quaternion.LookRotation(aimDirection)
             );
         }
 
-        // Spawn tracer from the weapon barrel to the hit point.
         if (m_TracerPrefab != null)
         {
             GameObject tracerObject = Instantiate(
@@ -191,36 +257,30 @@ public class NetworkPlayerShooting : NetworkBehaviour
             else
             {
                 Destroy(tracerObject);
-
                 Debug.LogWarning(
-                    "BulletTracer prefab is missing TracerEffect."
+                    "Tracer prefab is missing TracerEffect."
                 );
             }
         }
-    }
 
-
-    private Vector3 GetShootOrigin(Vector3 aimDirection)
-    {
-        if (m_WeaponVisual == null ||
-            m_WeaponVisual.MuzzlePoint == null)
+        if (hitTarget &&
+            hitNormal.sqrMagnitude > 0.001f &&
+            weaponData != null &&
+            weaponData.ImpactEffectPrefab != null)
         {
-            return transform.position +
-                Vector3.up * m_ShootHeight;
+            Instantiate(
+                weaponData.ImpactEffectPrefab,
+                endPosition,
+                Quaternion.LookRotation(hitNormal)
+            );
         }
 
-        // Convert the muzzle position into player-local space.
-        Vector3 localMuzzlePosition =
-            transform.InverseTransformPoint(
-                m_WeaponVisual.MuzzlePoint.position
+        if (m_WeaponManager != null)
+        {
+            m_WeaponManager.EquippedWeaponVisual?.PlayRecoil(
+                recoilDistance
             );
-
-        // Reconstruct the muzzle position using the shot direction.
-        Quaternion aimRotation =
-            Quaternion.LookRotation(aimDirection);
-
-        return transform.position +
-            aimRotation * localMuzzlePosition;
+        }
     }
 
 }

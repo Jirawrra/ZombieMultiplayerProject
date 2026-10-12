@@ -1,4 +1,5 @@
 
+using System;
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -17,6 +18,7 @@ public class ZombieKnockback : NetworkBehaviour, IKnockbackReceiver
     private NavMeshAgent m_Agent;
     private IMovementLock m_MovementLock;
     private Coroutine m_KnockbackRoutine;
+    private Action m_OnKnockbackComplete;
 
     private void Awake()
     {
@@ -26,18 +28,61 @@ public class ZombieKnockback : NetworkBehaviour, IKnockbackReceiver
 
     public void ApplyKnockback(Vector3 direction, float force = -1f)
     {
-        if (!IsServer || !m_Agent.enabled || !m_Agent.isOnNavMesh)
+        StartKnockback(
+            direction,
+            force,
+            m_DefaultDuration,
+            null
+        );
+    }
+
+    public void ApplyKnockback(
+        Vector3 direction,
+        float force,
+        float duration,
+        Action onComplete)
+    {
+        StartKnockback(
+            direction,
+            force,
+            duration,
+            onComplete
+        );
+    }
+
+    private void StartKnockback(
+        Vector3 direction,
+        float force,
+        float duration,
+        Action onComplete)
+    {
+        if (!IsServer)
             return;
+
+        if (!m_Agent.enabled || !m_Agent.isOnNavMesh)
+        {
+            onComplete?.Invoke();
+            return;
+        }
 
         direction.y = 0f;
 
         if (direction.sqrMagnitude <= 0.001f)
+        {
+            onComplete?.Invoke();
             return;
+        }
 
         direction.Normalize();
 
         float knockbackForce =
             force > 0f ? force : m_DefaultForce;
+
+        float knockbackDuration =
+            duration > 0f ? duration : m_DefaultDuration;
+
+        // Preserve callbacks if another hit interrupts the current reaction.
+        m_OnKnockbackComplete += onComplete;
 
         if (m_KnockbackRoutine != null)
         {
@@ -45,11 +90,16 @@ public class ZombieKnockback : NetworkBehaviour, IKnockbackReceiver
         }
 
         m_KnockbackRoutine = StartCoroutine(
-            KnockbackRoutine(direction * knockbackForce)
+            KnockbackRoutine(
+                direction * knockbackForce,
+                knockbackDuration
+            )
         );
     }
 
-    private IEnumerator KnockbackRoutine(Vector3 displacement)
+    private IEnumerator KnockbackRoutine(
+        Vector3 displacement,
+        float duration)
     {
         m_Agent.isStopped = true;
         m_MovementLock?.SetMovementLocked(true);
@@ -71,9 +121,9 @@ public class ZombieKnockback : NetworkBehaviour, IKnockbackReceiver
         }
 
         float elapsed = 0f;
-        float duration = Mathf.Max(0.01f, m_DefaultDuration);
+        duration = Mathf.Max(0.01f, duration);
 
-        // Phase 1: Knockback
+        // Phase 1: Knockback movement.
         while (elapsed < duration)
         {
             if (!m_Agent.enabled || !m_Agent.isOnNavMesh)
@@ -93,19 +143,23 @@ public class ZombieKnockback : NetworkBehaviour, IKnockbackReceiver
                 0.75f,
                 m_Agent.areaMask))
             {
-                m_Agent.Move(stepHit.position - transform.position);
+                m_Agent.Move(
+                    stepHit.position - transform.position
+                );
             }
 
             yield return null;
         }
 
-        // Phase 2: Brief hit-freeze
+        // Phase 2: Brief hit-freeze.
         if (m_HitFreezeDuration > 0f)
         {
-            yield return new WaitForSeconds(m_HitFreezeDuration);
+            yield return new WaitForSeconds(
+                m_HitFreezeDuration
+            );
         }
 
-        // Phase 3: Resume zombie AI
+        // Phase 3: Unlock movement and complete the reaction.
         EndKnockback();
     }
 
@@ -118,5 +172,30 @@ public class ZombieKnockback : NetworkBehaviour, IKnockbackReceiver
 
         m_MovementLock?.SetMovementLocked(false);
         m_KnockbackRoutine = null;
+
+        Action callbacks = m_OnKnockbackComplete;
+        m_OnKnockbackComplete = null;
+
+        callbacks?.Invoke();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (m_KnockbackRoutine != null)
+        {
+            StopCoroutine(m_KnockbackRoutine);
+            m_KnockbackRoutine = null;
+        }
+
+        m_OnKnockbackComplete = null;
+
+        if (m_Agent != null &&
+            m_Agent.enabled &&
+            m_Agent.isOnNavMesh)
+        {
+            m_Agent.isStopped = false;
+        }
+
+        m_MovementLock?.SetMovementLocked(false);
     }
 }
