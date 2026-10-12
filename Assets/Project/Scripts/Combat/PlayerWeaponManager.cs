@@ -39,6 +39,11 @@ public class PlayerWeaponManager : NetworkBehaviour
     [SerializeField] private Transform m_WeaponSocket;
     [SerializeField] private int m_StartingWeaponIndex = -1;
 
+
+    public event Action WeaponStateChanged;
+    public static event Action<PlayerWeaponManager> LocalOwnerSpawned;
+    public static event Action<PlayerWeaponManager> LocalOwnerDespawned;
+
     public int CatalogCount =>
         m_WeaponCatalog != null ? m_WeaponCatalog.Count : 0;
 
@@ -69,23 +74,45 @@ public class PlayerWeaponManager : NetworkBehaviour
 
     public int WeaponCount => m_Inventory.Count;
 
+
     public override void OnNetworkSpawn()
     {
         m_EquippedIndex.OnValueChanged += OnEquippedIndexChanged;
+        m_Inventory.OnListChanged += OnInventoryChanged;
 
         if (IsServer)
-        {
             SetStartingWeapon();
-        }
 
         RefreshEquippedWeapon();
+        NotifyWeaponStateChanged();
+
+        if (IsOwner)
+            LocalOwnerSpawned?.Invoke(this);
     }
 
     public override void OnNetworkDespawn()
     {
         m_EquippedIndex.OnValueChanged -= OnEquippedIndexChanged;
+        m_Inventory.OnListChanged -= OnInventoryChanged;
+
+        if (IsOwner)
+            LocalOwnerDespawned?.Invoke(this);
+
         DestroyEquippedWeapon();
     }
+
+
+    private void OnInventoryChanged(
+     NetworkListEvent<NetworkWeaponEntry> changeEvent)
+    {
+        NotifyWeaponStateChanged();
+    }
+
+    private void NotifyWeaponStateChanged()
+    {
+        WeaponStateChanged?.Invoke();
+    }
+
 
     private void Update()
     {
@@ -241,9 +268,13 @@ public class PlayerWeaponManager : NetworkBehaviour
                m_WeaponCatalog.GetWeapon(index) != null;
     }
 
-    private void OnEquippedIndexChanged(int previousValue, int newValue)
+
+    private void OnEquippedIndexChanged(
+        int previousValue,
+        int newValue)
     {
         RefreshEquippedWeapon();
+        NotifyWeaponStateChanged();
     }
 
     private void RefreshEquippedWeapon()
