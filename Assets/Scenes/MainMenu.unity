@@ -2925,7 +2925,11 @@ MonoBehaviour:
   m_StartingWaveSize: 30
   m_ZombiesAddedPerWave: 10
   m_TimeBetweenWaves: 5
-  m_ZombiePrefab: {fileID: 4359548682753418143, guid: cb25980371321c44d8e410210a2961c5, type: 3}
+  m_ZombieVariants:
+  - Prefab: {fileID: 4359548682753418143, guid: cb25980371321c44d8e410210a2961c5, type: 3}
+    SpawnWeight: 70
+  - Prefab: {fileID: 4359548682753418143, guid: 723f31d49e31a704381ac36d588bd9fd, type: 3}
+    SpawnWeight: 20
   m_SpawnPoints:
   - {fileID: 1920877383}
   - {fileID: 2042728725}

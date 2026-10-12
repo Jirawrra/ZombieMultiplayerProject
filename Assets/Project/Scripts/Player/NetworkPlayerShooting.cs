@@ -124,14 +124,14 @@ public class NetworkPlayerShooting : NetworkBehaviour
             IKnockbackReceiver knockback =
                 hit.collider.GetComponentInParent<IKnockbackReceiver>();
 
-            if (damageable != null)
-            {
-                damageable.TakeDamage(25);
-            }
-
             if (knockback != null)
             {
                 knockback.ApplyKnockback(aimDirection);
+            }
+
+            if (damageable != null)
+            {
+                damageable.TakeDamage(25);
             }
 
             if (damageable != null || knockback != null)

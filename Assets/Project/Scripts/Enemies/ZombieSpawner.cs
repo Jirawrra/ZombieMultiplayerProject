@@ -6,13 +6,22 @@ using UnityEngine;
 
 public class ZombieSpawner : MonoBehaviour
 {
+    [System.Serializable]
+    private class ZombieVariant
+    {
+        public NetworkObject Prefab;
+        [Min(0)] public int SpawnWeight = 1;
+    }
+
     [Header("Wave Scaling")]
     [SerializeField] private int m_StartingWaveSize = 20;
     [SerializeField] private int m_ZombiesAddedPerWave = 10;
     [SerializeField] private float m_TimeBetweenWaves = 5f;
 
-    [Header("Zombie")]
-    [SerializeField] private NetworkObject m_ZombiePrefab;
+    [Header("Zombie Variants")]
+    [SerializeField]
+    private List<ZombieVariant> m_ZombieVariants =
+        new List<ZombieVariant>();
 
     [Header("Spawn Points")]
     [SerializeField] private Transform[] m_SpawnPoints;
@@ -53,23 +62,72 @@ public class ZombieSpawner : MonoBehaviour
 
     private bool ValidateSetup()
     {
-        if (m_ZombiePrefab == null)
+        if (m_ZombieVariants == null ||
+            m_ZombieVariants.Count == 0)
         {
-            Debug.LogError("ZombieSpawner: Assign a zombie prefab.");
+            Debug.LogError(
+                "ZombieSpawner: Add at least one zombie variant."
+            );
             return false;
         }
 
-        if (m_SpawnPoints == null || m_SpawnPoints.Length == 0)
+        int totalWeight = 0;
+
+        foreach (ZombieVariant variant in m_ZombieVariants)
         {
-            Debug.LogError("ZombieSpawner: Assign spawn points.");
+            if (variant == null ||
+                variant.Prefab == null ||
+                variant.SpawnWeight <= 0)
+                continue;
+
+            if (variant.Prefab.GetComponent<ZombieAI>() == null)
+            {
+                Debug.LogError(
+                    $"ZombieSpawner: {variant.Prefab.name} " +
+                    "is missing ZombieAI on its root."
+                );
+                return false;
+            }
+
+            totalWeight += variant.SpawnWeight;
+        }
+
+        if (totalWeight <= 0)
+        {
+            Debug.LogError(
+                "ZombieSpawner: At least one variant must have " +
+                "a prefab and a positive spawn weight."
+            );
             return false;
+        }
+
+        if (m_SpawnPoints == null ||
+            m_SpawnPoints.Length == 0)
+        {
+            Debug.LogError(
+                "ZombieSpawner: Assign spawn points."
+            );
+            return false;
+        }
+
+        foreach (Transform spawnPoint in m_SpawnPoints)
+        {
+            if (spawnPoint == null)
+            {
+                Debug.LogError(
+                    "ZombieSpawner: A spawn point is missing."
+                );
+                return false;
+            }
         }
 
         if (m_StartingWaveSize < 1 ||
             m_ZombiesAddedPerWave < 0 ||
             m_SpawnsPerFrame < 1)
         {
-            Debug.LogError("ZombieSpawner: Invalid wave settings.");
+            Debug.LogError(
+                "ZombieSpawner: Invalid wave settings."
+            );
             return false;
         }
 
@@ -80,12 +138,13 @@ public class ZombieSpawner : MonoBehaviour
     {
         while (true)
         {
-            // Wait until every zombie from the current wave is dead.
             while (m_AliveZombies > 0 || m_IsSpawning)
                 yield return null;
 
             if (m_CurrentWave > 0)
-                yield return new WaitForSeconds(m_TimeBetweenWaves);
+                yield return new WaitForSeconds(
+                    m_TimeBetweenWaves
+                );
 
             m_CurrentWave++;
 
@@ -93,7 +152,8 @@ public class ZombieSpawner : MonoBehaviour
                 (m_CurrentWave - 1) * m_ZombiesAddedPerWave;
 
             Debug.Log(
-                $"Starting Wave {m_CurrentWave}: {waveSize} zombies!"
+                $"Starting Wave {m_CurrentWave}: " +
+                $"{waveSize} zombies!"
             );
 
             yield return StartCoroutine(SpawnWave(waveSize));
@@ -115,10 +175,15 @@ public class ZombieSpawner : MonoBehaviour
 
             for (int i = 0; i < batchCount; i++)
             {
+                NetworkObject prefab = GetRandomZombiePrefab();
+
+                if (prefab == null)
+                    continue;
+
                 Transform spawnPoint = GetRandomSpawnPoint();
 
                 NetworkObject zombieObject = Instantiate(
-                    m_ZombiePrefab,
+                    prefab,
                     spawnPoint.position,
                     spawnPoint.rotation
                 );
@@ -126,20 +191,24 @@ public class ZombieSpawner : MonoBehaviour
                 ZombieAI zombieAI =
                     zombieObject.GetComponent<ZombieAI>();
 
+                // Only the server spawns networked zombies.
                 zombieObject.Spawn();
 
                 if (zombieAI != null)
                 {
                     m_Zombies.Add(zombieAI);
+                    m_AliveZombies++;
                 }
                 else
                 {
                     Debug.LogError(
-                        "Zombie prefab is missing ZombieAI."
+                        $"ZombieSpawner: {prefab.name} " +
+                        "has no ZombieAI."
                     );
+
+                    zombieObject.Despawn(true);
                 }
 
-                m_AliveZombies++;
                 spawnedCount++;
             }
 
@@ -147,6 +216,43 @@ public class ZombieSpawner : MonoBehaviour
         }
 
         m_IsSpawning = false;
+    }
+
+    private NetworkObject GetRandomZombiePrefab()
+    {
+        int totalWeight = 0;
+
+        foreach (ZombieVariant variant in m_ZombieVariants)
+        {
+            if (variant == null || variant.Prefab == null)
+                continue;
+
+            if (variant.SpawnWeight <= 0)
+                continue;
+
+            totalWeight += variant.SpawnWeight;
+        }
+
+        if (totalWeight <= 0)
+            return null;
+
+        int roll = Random.Range(0, totalWeight);
+
+        foreach (ZombieVariant variant in m_ZombieVariants)
+        {
+            if (variant == null || variant.Prefab == null)
+                continue;
+
+            if (variant.SpawnWeight <= 0)
+                continue;
+
+            roll -= variant.SpawnWeight;
+
+            if (roll < 0)
+                return variant.Prefab;
+        }
+
+        return null;
     }
 
     private IEnumerator HordeDirectorLoop()
@@ -167,7 +273,6 @@ public class ZombieSpawner : MonoBehaviour
                     chasingCount++;
             }
 
-            // If nobody is chasing, force some zombies to pursue players.
             if (chasingCount > 0) continue;
 
             ZombieWorldManager manager =
@@ -198,7 +303,8 @@ public class ZombieSpawner : MonoBehaviour
             if (forcedCount > 0)
             {
                 Debug.Log(
-                    $"Horde Director assigned {forcedCount} chasers."
+                    $"Horde Director assigned " +
+                    $"{forcedCount} chasers."
                 );
             }
         }

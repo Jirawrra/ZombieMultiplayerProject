@@ -15,48 +15,19 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         Search
     }
 
-    [Header("Detection")]
-    [SerializeField] private float m_DetectionRange = 12f;
-    [SerializeField] private float m_TargetCheckInterval = 0.35f;
-
-    [Header("Wandering")]
-    [SerializeField] private float m_WanderRadius = 7f;
-    [SerializeField] private float m_WanderPauseMin = 1f;
-    [SerializeField] private float m_WanderPauseMax = 4f;
-    [SerializeField, Range(0f, 1f)]
-    private float m_GroupRoamChance = 0.35f;
-
-    [Header("Lost Target")]
-    [SerializeField] private float m_LostPauseDuration = 1.5f;
-    [SerializeField] private float m_SearchDuration = 4f;
-
-    [Header("Performance")]
-    [SerializeField] private float m_AIUpdateInterval = 0.15f;
-    [SerializeField] private float m_NearPathInterval = 0.25f;
-    [SerializeField] private float m_FarPathInterval = 0.8f;
-    [SerializeField] private float m_FarDistance = 15f;
-    [SerializeField] private float m_DestinationReachDistance = 1.2f;
-
-    [Header("Horde Movement")]
-    [SerializeField] private float m_ApproachRadius = 2.5f;
-    [SerializeField] private float m_ApproachRadiusVariation = 1f;
+    [Header("Configuration")]
+    [SerializeField] private ZombieConfig m_Config;
 
 
-    [Header("Horde Coordination")]
-    [SerializeField] private float m_RepositionInterval = 1f;
-
-    private float m_NextRepositionTime;
-
-    private Vector3 m_ApproachOffset;
-
-    private bool m_IsForcedChaser;
     private NavMeshAgent m_Agent;
     private ZombieState m_State;
 
     private Transform m_Target;
     private Vector3 m_LastKnownPosition;
     private Vector3 m_CurrentDestination;
+    private Vector3 m_ApproachOffset;
 
+    private float m_NextRepositionTime;
     private float m_NextAIUpdateTime;
     private float m_NextTargetCheckTime;
     private float m_NextPathUpdateTime;
@@ -64,17 +35,42 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
     private float m_NextWanderTime;
 
     private bool m_IsGroupRoamer;
+    private bool m_IsForcedChaser;
+    private bool m_IsKnockbackPaused;
     private int m_GroupId;
 
-    private bool m_IsKnockbackPaused;
 
     private void Awake()
     {
         m_Agent = GetComponent<NavMeshAgent>();
+
+        if (m_Config == null)
+        {
+            Debug.LogError(
+                $"{name}: ZombieConfig is not assigned.",
+                this
+            );
+
+            enabled = false;
+            return;
+        }
+
+        m_Agent.speed = m_Config.MoveSpeed;
     }
 
     public override void OnNetworkSpawn()
     {
+        if (m_Config == null)
+        {
+            Debug.LogError(
+                $"{name}: ZombieConfig is not assigned.",
+                this
+            );
+
+            enabled = false;
+            return;
+        }
+
         if (!IsServer)
         {
             m_Agent.enabled = false;
@@ -83,17 +79,23 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         }
 
         m_IsGroupRoamer =
-            Random.value < m_GroupRoamChance;
+            Random.value < m_Config.GroupRoamChance;
 
         m_GroupId = Random.Range(0, 10000);
 
         // Stagger initial updates to avoid all zombies
         // making decisions on the same frame.
         m_NextAIUpdateTime =
-            Time.time + Random.Range(0f, m_AIUpdateInterval);
+            Time.time + Random.Range(
+                0f,
+                m_Config.AIUpdateInterval
+            );
 
         m_NextTargetCheckTime =
-            Time.time + Random.Range(0f, m_TargetCheckInterval);
+            Time.time + Random.Range(
+                0f,
+                m_Config.TargetCheckInterval
+            );
 
         m_State = m_IsGroupRoamer &&
                   ZombieWorldManager.Instance != null &&
@@ -109,7 +111,6 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         if (!IsServer || !m_Agent.enabled || !m_Agent.isOnNavMesh)
             return;
 
-        // Don't let AI movement logic run during knockback.
         if (m_IsKnockbackPaused)
             return;
 
@@ -117,7 +118,7 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
             return;
 
         m_NextAIUpdateTime =
-            Time.time + m_AIUpdateInterval;
+            Time.time + m_Config.AIUpdateInterval;
 
         UpdateTarget();
         UpdateState();
@@ -125,16 +126,18 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
 
     private void UpdateTarget()
     {
-        if (Time.time < m_NextTargetCheckTime) return;
+        if (Time.time < m_NextTargetCheckTime)
+            return;
 
         m_NextTargetCheckTime =
-            Time.time + m_TargetCheckInterval;
+            Time.time + m_Config.TargetCheckInterval;
 
         ZombieWorldManager manager = ZombieWorldManager.Instance;
 
-        if (manager == null) return;
+        if (manager == null)
+            return;
 
-        //Keep chasing the current player while they're active.
+        // Keep chasing the current player while they're active.
         if (m_Target != null &&
             m_Target.gameObject.activeInHierarchy)
         {
@@ -148,7 +151,7 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
 
         Transform nearestPlayer = manager.GetNearestPlayer(
             transform.position,
-            m_DetectionRange
+            m_Config.DetectionRange
         );
 
         if (nearestPlayer != null)
@@ -174,7 +177,6 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         }
     }
 
-
     private void UpdateState()
     {
         switch (m_State)
@@ -198,16 +200,13 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         }
     }
 
-
     private void UpdateRoaming()
     {
         // The zombie is resting between destinations.
         if (m_Agent.isStopped)
         {
             if (Time.time >= m_NextWanderTime)
-            {
                 ChooseRoamDestination();
-            }
 
             return;
         }
@@ -218,29 +217,31 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
             m_Agent.isStopped = true;
 
             m_NextWanderTime = Time.time + Random.Range(
-                m_WanderPauseMin,
-                m_WanderPauseMax
+                m_Config.WanderPauseMin,
+                m_Config.WanderPauseMax
             );
         }
     }
 
-
     private void UpdateChase()
     {
-        if (m_Target == null) return;
+        if (m_Target == null)
+            return;
 
         m_Agent.isStopped = false;
 
-        if (Time.time < m_NextPathUpdateTime) return;
+        if (Time.time < m_NextPathUpdateTime)
+            return;
 
         float distanceSqr =
             (m_Target.position - transform.position).sqrMagnitude;
 
-        float farDistanceSqr = m_FarDistance * m_FarDistance;
+        float farDistanceSqr =
+            m_Config.FarDistance * m_Config.FarDistance;
 
         float interval = distanceSqr > farDistanceSqr
-            ? m_FarPathInterval
-            : m_NearPathInterval;
+            ? m_Config.FarPathInterval
+            : m_Config.NearPathInterval;
 
         m_NextPathUpdateTime = Time.time + interval;
 
@@ -250,7 +251,7 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
             ChooseApproachOffset();
 
             m_NextRepositionTime =
-                Time.time + m_RepositionInterval;
+                Time.time + m_Config.RepositionInterval;
         }
 
         Vector3 destination =
@@ -306,13 +307,13 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
             case ZombieState.LostPause:
                 m_Agent.isStopped = true;
                 m_StateEndTime =
-                    Time.time + m_LostPauseDuration;
+                    Time.time + m_Config.LostPauseDuration;
                 break;
 
             case ZombieState.Search:
                 m_Agent.isStopped = false;
                 m_StateEndTime =
-                    Time.time + m_SearchDuration;
+                    Time.time + m_Config.SearchDuration;
                 m_NextPathUpdateTime = 0f;
                 break;
         }
@@ -345,13 +346,15 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         else
         {
             Vector2 offset =
-                Random.insideUnitCircle * m_WanderRadius;
+                Random.insideUnitCircle * m_Config.WanderRadius;
 
             destination = transform.position +
                           new Vector3(offset.x, 0f, offset.y);
         }
 
-        if (TryGetNavMeshPosition(destination, out Vector3 validPosition))
+        if (TryGetNavMeshPosition(
+            destination,
+            out Vector3 validPosition))
         {
             m_CurrentDestination = validPosition;
             m_Agent.isStopped = false;
@@ -361,14 +364,19 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         else
         {
             m_Agent.isStopped = true;
-            m_NextWanderTime = Time.time + Random.Range(1f, 2f);
+            m_NextWanderTime =
+                Time.time + Random.Range(1f, 2f);
         }
     }
 
     private void SetDestination(Vector3 destination)
     {
-        if (!TryGetNavMeshPosition(destination, out Vector3 validPosition))
+        if (!TryGetNavMeshPosition(
+            destination,
+            out Vector3 validPosition))
+        {
             return;
+        }
 
         m_CurrentDestination = validPosition;
         m_Agent.isStopped = false;
@@ -380,10 +388,10 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         out Vector3 validPosition)
     {
         if (NavMesh.SamplePosition(
-                position,
-                out NavMeshHit hit,
-                3f,
-                m_Agent.areaMask))
+            position,
+            out NavMeshHit hit,
+            3f,
+            m_Agent.areaMask))
         {
             validPosition = hit.position;
             return true;
@@ -395,23 +403,22 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
 
     private bool HasReachedDestination()
     {
-        if (m_Agent.pathPending) return false;
+        if (m_Agent.pathPending)
+            return false;
 
-        if (m_Agent.remainingDistance <=
-            m_DestinationReachDistance)
-            return true;
-
-        return false;
+        return m_Agent.remainingDistance <=
+               m_Config.DestinationReachDistance;
     }
 
     public bool IsChasing =>
-    IsServer &&
-    m_State == ZombieState.Chase &&
-    m_Target != null;
+        IsServer &&
+        m_State == ZombieState.Chase &&
+        m_Target != null;
 
     public void ForceChase(Transform target)
     {
-        if (!IsServer || target == null) return;
+        if (!IsServer || target == null)
+            return;
 
         m_IsForcedChaser = true;
         m_Target = target;
@@ -423,10 +430,15 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
 
     private void ChooseApproachOffset()
     {
-        float angle = Random.Range(0f, 360f) * Mathf.Deg2Rad;
+        float angle =
+            Random.Range(0f, 360f) * Mathf.Deg2Rad;
 
-        float radius = m_ApproachRadius +
-            Random.Range(0f, m_ApproachRadiusVariation);
+        float radius =
+            m_Config.ApproachRadius +
+            Random.Range(
+                0f,
+                m_Config.ApproachRadiusVariation
+            );
 
         m_ApproachOffset = new Vector3(
             Mathf.Cos(angle) * radius,
@@ -434,12 +446,23 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
             Mathf.Sin(angle) * radius
         );
     }
+
     public void SetMovementLocked(bool isLocked)
     {
         if (!IsServer)
             return;
 
         m_IsKnockbackPaused = isLocked;
-        m_Agent.isStopped = isLocked;
+
+        if (m_Agent != null &&
+            m_Agent.enabled &&
+            m_Agent.isOnNavMesh)
+        {
+            m_Agent.isStopped = isLocked;
+        }
     }
+
+
+
+
 }
