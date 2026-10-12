@@ -18,6 +18,7 @@ public class NetworkPlayerShooting : NetworkBehaviour
     [SerializeField] private GameObject m_TracerPrefab;
     [SerializeField] private GameObject m_DefaultMuzzleFlashPrefab;
 
+    private NetworkPlayerMovement m_PlayerMovement;
     private Camera m_MainCamera;
     private float m_NextLocalFireTime;
     private float m_NextServerFireTime;
@@ -25,8 +26,8 @@ public class NetworkPlayerShooting : NetworkBehaviour
     private void Awake()
     {
         m_MainCamera = Camera.main;
+        m_PlayerMovement = GetComponent<NetworkPlayerMovement>();
     }
-
     private void Update()
     {
         if (!IsSpawned || !IsOwner)
@@ -63,6 +64,15 @@ public class NetworkPlayerShooting : NetworkBehaviour
 
         if (aimDirection.sqrMagnitude < 0.001f)
             return;
+
+        // Apply the local firing response.
+        if (m_PlayerMovement != null)
+        {
+            m_PlayerMovement.ApplyFiringMovementResponse(
+                weaponData.FireMovementLockDuration,
+                weaponData.FireMovementSpeedMultiplier
+            );
+        }
 
         ShootServerRpc(aimDirection);
     }

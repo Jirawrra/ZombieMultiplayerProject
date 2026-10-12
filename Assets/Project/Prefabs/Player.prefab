@@ -298,7 +298,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2235337232
+  GlobalObjectIdHash: 380953990
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -433,7 +433,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   m_WeaponCatalog: {fileID: 11400000, guid: 043b6df2eeb9d2447ac5ffbe3302d848, type: 2}
   m_WeaponSocket: {fileID: 158230565093198617}
-  m_StartingWeaponIndex: 1
+  m_StartingWeaponIndex: 0
 --- !u!114 &7499145525870204033
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -517,7 +517,7 @@ Transform:
   m_GameObject: {fileID: 5701255111059706802}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.16541, y: 0.26882, z: 1.4201798}
+  m_LocalPosition: {x: -0, y: 0.26882, z: 1.706}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

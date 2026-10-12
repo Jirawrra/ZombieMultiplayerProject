@@ -30,4 +30,8 @@ public class WeaponData : ScriptableObject
     [Header("Recoil")]
     public float RecoilDistance = 0.08f;
     public float RecoilRecoverySpeed = 12f;
+
+    [Header("Firing Feel")]
+    public float FireMovementLockDuration = 0.03f;
+    public float FireMovementSpeedMultiplier = 0.75f;
 }

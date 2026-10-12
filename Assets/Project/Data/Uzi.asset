@@ -27,3 +27,5 @@ MonoBehaviour:
   ImpactEffectPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
   RecoilDistance: 0.08
   RecoilRecoverySpeed: 12
+  FireMovementLockDuration: 0.08
+  FireMovementSpeedMultiplier: 0

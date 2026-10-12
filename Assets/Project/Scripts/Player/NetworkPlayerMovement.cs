@@ -6,10 +6,15 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public class NetworkPlayerMovement : NetworkBehaviour
 {
+    [Header("Movement")]
     [SerializeField] private float m_MoveSpeed = 5f;
 
     private CharacterController m_Controller;
     private Vector2 m_MoveInput;
+
+    // Firing response
+    private float m_FireResponseTimer;
+    private float m_FireMovementMultiplier = 1f;
 
     private void Awake()
     {
@@ -19,16 +24,24 @@ public class NetworkPlayerMovement : NetworkBehaviour
     private void Update()
     {
         if (!IsOwner || !IsSpawned)
-        {
             return;
+
+        // Update the firing response timer.
+        if (m_FireResponseTimer > 0f)
+        {
+            m_FireResponseTimer -= Time.deltaTime;
+
+            if (m_FireResponseTimer <= 0f)
+            {
+                m_FireResponseTimer = 0f;
+                m_FireMovementMultiplier = 1f;
+            }
         }
 
         m_MoveInput = Vector2.zero;
 
         if (Keyboard.current == null)
-        {
             return;
-        }
 
         if (Keyboard.current.wKey.isPressed) m_MoveInput.y += 1f;
         if (Keyboard.current.sKey.isPressed) m_MoveInput.y -= 1f;
@@ -41,9 +54,7 @@ public class NetworkPlayerMovement : NetworkBehaviour
     private void FixedUpdate()
     {
         if (!IsOwner || !IsSpawned)
-        {
             return;
-        }
 
         Vector3 direction = new Vector3(
             m_MoveInput.x,
@@ -51,8 +62,27 @@ public class NetworkPlayerMovement : NetworkBehaviour
             m_MoveInput.y
         );
 
+        float currentMoveSpeed =
+            m_MoveSpeed * m_FireMovementMultiplier;
+
         m_Controller.Move(
-            direction * m_MoveSpeed * Time.fixedDeltaTime
+            direction * currentMoveSpeed * Time.fixedDeltaTime
         );
+    }
+
+    public void ApplyFiringMovementResponse(
+        float duration,
+        float speedMultiplier)
+    {
+        if (!IsOwner || !IsSpawned)
+            return;
+
+        m_FireResponseTimer = Mathf.Max(
+            m_FireResponseTimer,
+            duration
+        );
+
+        m_FireMovementMultiplier =
+            Mathf.Clamp01(speedMultiplier);
     }
 }
