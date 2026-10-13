@@ -10,7 +10,12 @@ public class ZombieSpawner : MonoBehaviour
     private class ZombieVariant
     {
         public NetworkObject Prefab;
-        [Min(0)] public int SpawnWeight = 1;
+
+        [Min(1)]
+        public int UnlockLevel = 1;
+
+        [Min(0)]
+        public int SpawnWeight = 1;
     }
 
     [Header("Wave Scaling")]
@@ -41,10 +46,13 @@ public class ZombieSpawner : MonoBehaviour
 
     private bool m_HasStarted;
     private bool m_IsSpawning;
+    private LevelProgressionManager m_LevelProgression;
+
 
     private void Update()
     {
-        if (m_HasStarted) return;
+        if (m_HasStarted)
+            return;
 
         NetworkManager networkManager = NetworkManager.Singleton;
 
@@ -53,12 +61,31 @@ public class ZombieSpawner : MonoBehaviour
             !networkManager.IsServer)
             return;
 
-        if (!ValidateSetup()) return;
+        if (!ValidateSetup())
+            return;
+
+        // Find and cache the manager once.
+        if (m_LevelProgression == null)
+        {
+            m_LevelProgression =
+                FindFirstObjectByType<LevelProgressionManager>();
+        }
+
+        // Wait until the manager is network-spawned.
+        if (m_LevelProgression == null ||
+            !m_LevelProgression.IsSpawned)
+            return;
 
         m_HasStarted = true;
+
+        Debug.Log(
+            "[ZombieSpawner] Initialized with LevelProgressionManager."
+        );
+
         StartCoroutine(WaveLoop());
         StartCoroutine(HordeDirectorLoop());
     }
+
 
     private bool ValidateSetup()
     {
@@ -230,6 +257,10 @@ public class ZombieSpawner : MonoBehaviour
             if (variant.SpawnWeight <= 0)
                 continue;
 
+            if (m_LevelProgression.CurrentLevel <
+                variant.UnlockLevel)
+                continue;
+
             totalWeight += variant.SpawnWeight;
         }
 
@@ -246,6 +277,10 @@ public class ZombieSpawner : MonoBehaviour
             if (variant.SpawnWeight <= 0)
                 continue;
 
+            if (m_LevelProgression.CurrentLevel <
+                variant.UnlockLevel)
+                continue;
+
             roll -= variant.SpawnWeight;
 
             if (roll < 0)
@@ -254,7 +289,6 @@ public class ZombieSpawner : MonoBehaviour
 
         return null;
     }
-
     private IEnumerator HordeDirectorLoop()
     {
         while (true)
@@ -317,18 +351,48 @@ public class ZombieSpawner : MonoBehaviour
         ];
     }
 
+
     public void NotifyZombieDied(ZombieAI zombieAI)
     {
         if (NetworkManager.Singleton == null ||
             !NetworkManager.Singleton.IsServer)
             return;
 
-        if (zombieAI != null && m_Zombies.Remove(zombieAI))
+        if (zombieAI == null)
         {
-            m_AliveZombies = Mathf.Max(
-                0,
-                m_AliveZombies - 1
+            Debug.LogWarning(
+                "[ZombieSpawner] Received a null zombie death notification."
             );
+            return;
         }
+
+        // Remove returns false if this zombie was already removed.
+        if (!m_Zombies.Remove(zombieAI))
+        {
+            Debug.LogWarning(
+                $"[ZombieSpawner] Zombie was not tracked: {zombieAI.name}"
+            );
+            return;
+        }
+
+        m_AliveZombies = Mathf.Max(0, m_AliveZombies - 1);
+
+        Debug.Log(
+            $"[ZombieSpawner] Zombie died. " +
+            $"Alive: {m_AliveZombies}"
+        );
+
+        if (m_LevelProgression == null ||
+            !m_LevelProgression.IsSpawned)
+        {
+            Debug.LogError(
+                "[ZombieSpawner] Level progression manager is unavailable."
+            );
+            return;
+        }
+
+        m_LevelProgression.RegisterZombieKill();
     }
+
+
 }

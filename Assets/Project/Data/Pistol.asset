@@ -17,9 +17,9 @@ MonoBehaviour:
   Damage: 25
   FireRate: 0.25
   ShootRange: 20
-  MaxAmmo: 120
-  StartingAmmo: 25
-  AmmoPickupAmount: 15
+  MaxAmmo: 600
+  StartingAmmo: 80
+  AmmoPickupAmount: 40
   KnockbackForce: 2.5
   KnockbackDuration: 0.15
   MuzzleFlashPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}

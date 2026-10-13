@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponData
   WeaponPrefab: {fileID: 2153313441399664257, guid: dd9dd3ad46b65534db1c07467b8eb1b4, type: 3}
   WeaponName: Rifle
-  Damage: 35
+  Damage: 50
   FireRate: 0.12
   ShootRange: 30
-  MaxAmmo: 300
-  StartingAmmo: 75
-  AmmoPickupAmount: 50
+  MaxAmmo: 800
+  StartingAmmo: 80
+  AmmoPickupAmount: 60
   KnockbackForce: 3
   KnockbackDuration: 0.15
   MuzzleFlashPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
