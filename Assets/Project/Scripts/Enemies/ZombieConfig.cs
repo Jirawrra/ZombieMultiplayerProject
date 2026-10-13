@@ -8,6 +8,11 @@ using UnityEngine;
 public class ZombieConfig : ScriptableObject
 {
 
+    [Header("Attack")]
+    public int AttackDamage = 10;
+    public float AttackRange = 1.5f;
+    public float AttackCooldown = 1.2f;
+
     [Header("Movement")]
     public float MoveSpeed = 3.5f;
 

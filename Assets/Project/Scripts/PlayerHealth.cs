@@ -50,6 +50,7 @@ public class PlayerHealth : NetworkBehaviour, IDamageable
             0,
             m_CurrentHealth.Value - damage
         );
+        Debug.Log($"Player HP: {CurrentHealth}/{MaxHealth}");
     }
 
     public void Heal(int amount)

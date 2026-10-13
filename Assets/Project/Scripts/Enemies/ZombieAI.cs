@@ -34,6 +34,7 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
     private float m_StateEndTime;
     private float m_NextWanderTime;
 
+    private float m_NextAttackTime;
     private bool m_IsGroupRoamer;
     private bool m_IsForcedChaser;
     private bool m_IsKnockbackPaused;
@@ -227,6 +228,8 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
     {
         if (m_Target == null)
             return;
+
+        TryAttackTarget();
 
         m_Agent.isStopped = false;
 
@@ -462,7 +465,32 @@ public class ZombieAI : NetworkBehaviour, IMovementLock
         }
     }
 
+    private void TryAttackTarget()
+    {
+        if (!IsServer || m_Target == null)
+            return;
 
+        if (Time.time < m_NextAttackTime)
+            return;
+
+        float distanceSqr =
+            (m_Target.position - transform.position).sqrMagnitude;
+
+        if (distanceSqr >
+            m_Config.AttackRange * m_Config.AttackRange)
+            return;
+
+        PlayerHealth playerHealth =
+            m_Target.GetComponentInParent<PlayerHealth>();
+
+        if (playerHealth == null)
+            return;
+
+        m_NextAttackTime =
+            Time.time + m_Config.AttackCooldown;
+
+        playerHealth.TakeDamage(m_Config.AttackDamage);
+    }
 
 
 }

@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -46,6 +45,7 @@ public class WorldHealthBar : MonoBehaviour
                 m_PlayerHealth.MaxHealth
             );
         }
+
     }
 
     private void OnDisable()
@@ -103,5 +103,6 @@ public class WorldHealthBar : MonoBehaviour
 
         m_HealthFill.fillAmount =
             Mathf.Clamp01((float)currentHealth / maxHealth);
+        Debug.Log($"Health bar received: {currentHealth}/{maxHealth}");
     }
 }

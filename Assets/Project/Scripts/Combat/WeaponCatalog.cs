@@ -19,4 +19,5 @@ public class WeaponCatalog : ScriptableObject
 
         return m_Weapons[index];
     }
+    
 }
