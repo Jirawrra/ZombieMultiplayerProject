@@ -421,6 +421,16 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   m_LootCratePrefab: {fileID: 3163969374657869339, guid: e7bceccd5d067dd40874a1bed4d9a8dc, type: 3}
   m_CrateCount: 5
+  m_RespawnInterval: 10
+  m_WeaponUnlocks:
+  - WeaponIndex: 0
+    UnlockLevel: 1
+  - WeaponIndex: 1
+    UnlockLevel: 2
+  - WeaponIndex: 2
+    UnlockLevel: 3
+  - WeaponIndex: 3
+    UnlockLevel: 3
   m_SpawnAreaCenter: {fileID: 126670639}
   m_SpawnAreaSize: {x: 60, y: 0, z: 60}
   m_NavMeshSampleDistance: 3

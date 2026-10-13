@@ -8,10 +8,19 @@ using UnityEngine;
 public class LootCrate : NetworkBehaviour
 {
     private bool m_HasBeenCollected;
+    private LootCrateSpawner m_Spawner;
+
+    public void Initialize(LootCrateSpawner spawner)
+    {
+        m_Spawner = spawner;
+    }
 
     private void OnTriggerEnter(Collider other)
     {
         if (!IsServer || m_HasBeenCollected)
+            return;
+
+        if (m_Spawner == null)
             return;
 
         PlayerWeaponManager weaponManager =
@@ -20,16 +29,35 @@ public class LootCrate : NetworkBehaviour
         if (weaponManager == null)
             return;
 
+        LevelProgressionManager progression =
+            FindFirstObjectByType<LevelProgressionManager>();
+
+        if (progression == null || !progression.IsSpawned)
+            return;
+
         List<int> availableWeapons = new List<int>();
 
         for (int i = 0; i < weaponManager.CatalogCount; i++)
         {
-            if (weaponManager.GetWeaponData(i) != null)
-                availableWeapons.Add(i);
+            if (weaponManager.GetWeaponData(i) == null)
+                continue;
+
+            if (!m_Spawner.IsWeaponUnlocked(
+                i,
+                progression.CurrentLevel))
+                continue;
+
+            availableWeapons.Add(i);
         }
 
         if (availableWeapons.Count == 0)
+        {
+            Debug.LogWarning(
+                "LootCrate: No eligible weapons are unlocked " +
+                "for the current level."
+            );
             return;
+        }
 
         int randomIndex = Random.Range(
             0,
@@ -44,8 +72,6 @@ public class LootCrate : NetworkBehaviour
         if (weaponData == null)
             return;
 
-        // New weapons receive their configured starting ammo.
-        // Duplicate weapons receive their configured ammo pickup amount.
         int ammoAmount = weaponManager.OwnsWeapon(weaponIndex)
             ? weaponData.AmmoPickupAmount
             : weaponData.StartingAmmo;
