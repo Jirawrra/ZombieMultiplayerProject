@@ -282,10 +282,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.5
-  m_Height: 2
+  m_Radius: 0.6181324
+  m_Height: 2.1146212
   m_Direction: 1
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Center: {x: 0.0054778457, y: 0.055343866, z: 0}
 --- !u!114 &8952392930178352468
 MonoBehaviour:
   m_ObjectHideFlags: 0

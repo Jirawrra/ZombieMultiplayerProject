@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 8045510108056822873}
   - component: {fileID: -234049356718777714}
   - component: {fileID: -2442048725921713634}
+  - component: {fileID: 6208349191314975964}
   m_Layer: 7
   m_Name: Runner Zombie
   m_TagString: Untagged
@@ -207,6 +208,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ZombieHealth
   ShowTopMostFoldoutHeaderGroup: 1
   m_MaxHealth: 100
+  m_DamageFlash: {fileID: 6208349191314975964}
 --- !u!195 &8045510108056822873
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -259,3 +261,18 @@ MonoBehaviour:
   m_DefaultForce: 2.5
   m_DefaultDuration: 0.15
   m_HitFreezeDuration: 0.5
+--- !u!114 &6208349191314975964
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2992668185747459903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64e599f902fad5d49837e8beb7b6ea7f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DamageFlash
+  m_FlashColor: {r: 1, g: 1, b: 1, a: 1}
+  m_FlashDuration: 0.1
+  m_FlashIntensity: 1

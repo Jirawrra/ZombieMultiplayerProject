@@ -29,3 +29,6 @@ MonoBehaviour:
   RecoilRecoverySpeed: 12
   FireMovementLockDuration: 0.08
   FireMovementSpeedMultiplier: 0.75
+  m_CameraShakeAmplitude: 0.015
+  m_CameraShakeDuration: 0.06
+  m_CameraShakeFrequency: 30

@@ -5,7 +5,10 @@ using UnityEngine;
 public class ZombieHealth : NetworkBehaviour, IDamageable
 {
     [Header("Health")]
-    [SerializeField] private int m_MaxHealth = 100;
+    [SerializeField, Min(1)] private int m_MaxHealth = 100;
+
+    [Header("Hit Effects")]
+    [SerializeField] private DamageFlash m_DamageFlash;
 
     private NetworkVariable<int> m_CurrentHealth =
         new NetworkVariable<int>(
@@ -19,9 +22,7 @@ public class ZombieHealth : NetworkBehaviour, IDamageable
     public override void OnNetworkSpawn()
     {
         if (IsServer)
-        {
             m_CurrentHealth.Value = m_MaxHealth;
-        }
     }
 
     public void TakeDamage(int damage)
@@ -37,13 +38,30 @@ public class ZombieHealth : NetworkBehaviour, IDamageable
             0
         );
 
+        // Tell all clients to play the hit effect.
+        PlayDamageFlashRpc();
+
         Debug.Log(
             $"Zombie health: {m_CurrentHealth.Value}/{m_MaxHealth}"
         );
 
         if (m_CurrentHealth.Value <= 0)
-        {
             Die();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void PlayDamageFlashRpc()
+    {
+        if (m_DamageFlash != null)
+        {
+            m_DamageFlash.PlayFlash();
+        }
+        else
+        {
+            Debug.LogWarning(
+                "DamageFlash is not assigned on the zombie prefab.",
+                this
+            );
         }
     }
 

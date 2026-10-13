@@ -34,4 +34,13 @@ public class WeaponData : ScriptableObject
     [Header("Firing Feel")]
     public float FireMovementLockDuration = 0.03f;
     public float FireMovementSpeedMultiplier = 0.75f;
+
+     [Header("Camera Shake")]
+    [SerializeField, Min(0f)] private float m_CameraShakeAmplitude = 0.02f;
+    [SerializeField, Min(0f)] private float m_CameraShakeDuration = 0.08f;
+    [SerializeField, Min(0f)] private float m_CameraShakeFrequency = 30f;
+
+    public float CameraShakeAmplitude => m_CameraShakeAmplitude;
+    public float CameraShakeDuration => m_CameraShakeDuration;
+    public float CameraShakeFrequency => m_CameraShakeFrequency;
 }
