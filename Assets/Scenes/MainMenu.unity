@@ -3680,8 +3680,11 @@ MonoBehaviour:
     UnlockLevel: 1
     SpawnWeight: 70
   - Prefab: {fileID: 4359548682753418143, guid: 723f31d49e31a704381ac36d588bd9fd, type: 3}
-    UnlockLevel: 2
+    UnlockLevel: 3
     SpawnWeight: 30
+  - Prefab: {fileID: 4359548682753418143, guid: 4d4d6735bb756724ca6ec66ffb9424f0, type: 3}
+    UnlockLevel: 5
+    SpawnWeight: 20
   m_SpawnPoints:
   - {fileID: 1920877383}
   - {fileID: 2042728725}
@@ -3949,6 +3952,7 @@ GameObject:
   - component: {fileID: 1900049153}
   - component: {fileID: 1900049156}
   - component: {fileID: 1900049157}
+  - component: {fileID: 1900049158}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -4089,6 +4093,18 @@ MonoBehaviour:
   m_Offset: {x: 0, y: 45, z: -30}
   m_FollowSpeed: 3
   m_CameraRotation: {x: 55, y: 0, z: 0}
+--- !u!114 &1900049158
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900049152}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0738aa9f1a2a30b4fa2aa1592a851c7f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraShake
 --- !u!1 &1920877382
 GameObject:
   m_ObjectHideFlags: 0

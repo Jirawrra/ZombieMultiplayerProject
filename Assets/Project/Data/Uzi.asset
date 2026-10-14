@@ -25,10 +25,10 @@ MonoBehaviour:
   MuzzleFlashPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
   TracerMaterial: {fileID: 2100000, guid: f2365145a67c3d2469ac79393affea26, type: 2}
   ImpactEffectPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
-  RecoilDistance: 0.08
+  RecoilDistance: 0.24
   RecoilRecoverySpeed: 12
   FireMovementLockDuration: 0.08
   FireMovementSpeedMultiplier: 0
-  m_CameraShakeAmplitude: 0.015
-  m_CameraShakeDuration: 0.06
-  m_CameraShakeFrequency: 30
+  m_CameraShakeAmplitude: 0.03
+  m_CameraShakeDuration: 0.03
+  m_CameraShakeFrequency: 0.03

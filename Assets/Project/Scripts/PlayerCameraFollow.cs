@@ -1,44 +1,53 @@
 
 using UnityEngine;
 
+[RequireComponent(typeof(CameraShake))]
 public class PlayerCameraFollow : MonoBehaviour
 {
     [Header("Follow Settings")]
-    [SerializeField] private Vector3 m_Offset =
+    [SerializeField]
+    private Vector3 m_Offset =
         new Vector3(0f, 12f, -8f);
 
-    [SerializeField] private float m_FollowSpeed = 10f;
+    [SerializeField, Min(0f)] private float m_FollowSpeed = 10f;
 
     [Header("Camera Angle")]
-    [SerializeField] private Vector3 m_CameraRotation =
+    [SerializeField]
+    private Vector3 m_CameraRotation =
         new Vector3(55f, 0f, 0f);
 
-
-    private float m_ShakeAmplitude = 0f;
-    private float m_ShakeDuration = 0f;
-    private float m_ShakeFrequency = 30f;
-
     private Transform m_Target;
+    private CameraShake m_CameraShake;
 
-    private float m_ShakeElapsed;
-    private float m_ShakeSeed;
+    private Vector3 m_FollowPosition;
+    private bool m_HasFollowPosition;
+
+    private void Awake()
+    {
+        m_CameraShake = GetComponent<CameraShake>();
+
+        transform.rotation = Quaternion.Euler(m_CameraRotation);
+        m_FollowPosition = transform.position;
+    }
 
     public void SetTarget(Transform target)
     {
         m_Target = target;
+
+        if (m_Target == null)
+        {
+            m_HasFollowPosition = false;
+            return;
+        }
+
+        // Initialize the follow position independently of shake.
+        m_FollowPosition = m_Target.position + m_Offset;
+        m_HasFollowPosition = true;
     }
 
     public void Shake(float amplitude, float duration, float frequency)
     {
-        if (amplitude <= 0f || duration <= 0f)
-            return;
-
-        m_ShakeAmplitude = Mathf.Max(m_ShakeAmplitude, amplitude);
-        m_ShakeDuration = Mathf.Max(m_ShakeDuration, duration);
-        m_ShakeFrequency = Mathf.Max(m_ShakeFrequency, frequency);
-
-        m_ShakeElapsed = 0f;
-        m_ShakeSeed = Random.Range(0f, 1000f);
+        m_CameraShake?.Shake(amplitude, duration, frequency);
     }
 
     private void LateUpdate()
@@ -48,43 +57,30 @@ public class PlayerCameraFollow : MonoBehaviour
 
         Vector3 targetPosition = m_Target.position + m_Offset;
 
-        Vector3 followPosition = Vector3.Lerp(
-            transform.position,
-            targetPosition,
-            m_FollowSpeed * Time.deltaTime
-        );
-
-        Vector3 shakeOffset = CalculateShakeOffset();
-
-        transform.position = followPosition + shakeOffset;
-
-        transform.rotation = Quaternion.Euler(m_CameraRotation);
-    }
-
-    private Vector3 CalculateShakeOffset()
-    {
-        if (m_ShakeElapsed >= m_ShakeDuration ||
-            m_ShakeDuration <= 0f ||
-            m_ShakeAmplitude <= 0f)
+        if (!m_HasFollowPosition)
         {
-            return Vector3.zero;
+            m_FollowPosition = targetPosition;
+            m_HasFollowPosition = true;
+        }
+        else
+        {
+            m_FollowPosition = Vector3.Lerp(
+                m_FollowPosition,
+                targetPosition,
+                m_FollowSpeed * Time.deltaTime
+            );
         }
 
-        m_ShakeElapsed += Time.deltaTime;
+        transform.rotation = Quaternion.Euler(m_CameraRotation);
 
-        float progress = Mathf.Clamp01(
-            m_ShakeElapsed / m_ShakeDuration);
+        Vector2 shakeOffset = m_CameraShake != null
+            ? m_CameraShake.GetShakeOffset()
+            : Vector2.zero;
 
-        // Smoothly fade the shake out.
-        float strength = m_ShakeAmplitude *
-            (1f - Mathf.SmoothStep(0f, 1f, progress));
+        Vector3 worldShakeOffset =
+            transform.right * shakeOffset.x +
+            transform.up * shakeOffset.y;
 
-        float time = m_ShakeElapsed * m_ShakeFrequency;
-
-        float x = (Mathf.PerlinNoise(m_ShakeSeed, time) * 2f) - 1f;
-        float y = (Mathf.PerlinNoise(time, m_ShakeSeed + 100f) * 2f) - 1f;
-
-        // Apply shake in world-space horizontal and vertical axes.
-        return new Vector3(x, y, 0f) * strength;
+        transform.position = m_FollowPosition + worldShakeOffset;
     }
 }

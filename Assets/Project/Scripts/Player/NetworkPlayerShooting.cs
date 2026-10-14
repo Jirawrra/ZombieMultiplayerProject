@@ -282,7 +282,6 @@ public class NetworkPlayerShooting : NetworkBehaviour
 
         PlayWeaponRecoil(recoilDistance);
 
-        // Each client only shakes the camera it owns.
         if (IsOwner && weaponData != null)
         {
             if (m_CameraFollow == null)
@@ -294,6 +293,7 @@ public class NetworkPlayerShooting : NetworkBehaviour
                 weaponData.CameraShakeFrequency
             );
         }
+
     }
 
     private void SpawnMuzzleFlash(
