@@ -15,7 +15,7 @@ MonoBehaviour:
   WeaponPrefab: {fileID: 2153313441399664257, guid: 7bccb5cef5989cb48b1d9d2c7285d202, type: 3}
   WeaponName: Uzi
   Damage: 25
-  FireRate: 0.02
+  FireRate: 0.1
   ShootRange: 15
   MaxAmmo: 800
   StartingAmmo: 100

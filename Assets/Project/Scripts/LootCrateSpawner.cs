@@ -43,29 +43,49 @@ public class LootCrateSpawner : NetworkBehaviour
     private LevelProgressionManager m_LevelProgression;
     private Coroutine m_SpawnRoutine;
 
+
+
     public override void OnNetworkSpawn()
     {
+        Debug.Log(
+            $"LootCrateSpawner spawned. IsServer: {IsServer}"
+        );
+
         if (!IsServer)
             return;
-
-        m_LevelProgression =
-            FindFirstObjectByType<LevelProgressionManager>();
-
-        if (m_LevelProgression == null ||
-            !m_LevelProgression.IsSpawned)
-        {
-            Debug.LogError(
-                "LootCrateSpawner: LevelProgressionManager " +
-                "is missing or not network-spawned."
-            );
-            return;
-        }
 
         if (!ValidateSetup())
             return;
 
-        m_SpawnRoutine = StartCoroutine(LootSpawnLoop());
+        m_SpawnRoutine = StartCoroutine(WaitForLevelManager());
     }
+
+    private IEnumerator WaitForLevelManager()
+    {
+        while (IsServer && IsSpawned)
+        {
+            if (m_LevelProgression == null)
+            {
+                m_LevelProgression =
+                    FindFirstObjectByType<LevelProgressionManager>();
+            }
+
+            if (m_LevelProgression != null &&
+                m_LevelProgression.IsSpawned)
+            {
+                Debug.Log(
+                    "LootCrateSpawner: Level manager is ready. " +
+                    "Starting loot spawning."
+                );
+
+                yield return StartCoroutine(LootSpawnLoop());
+                yield break;
+            }
+
+            yield return null;
+        }
+    }
+
 
     public override void OnNetworkDespawn()
     {

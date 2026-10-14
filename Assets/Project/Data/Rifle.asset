@@ -15,7 +15,7 @@ MonoBehaviour:
   WeaponPrefab: {fileID: 2153313441399664257, guid: dd9dd3ad46b65534db1c07467b8eb1b4, type: 3}
   WeaponName: Rifle
   Damage: 50
-  FireRate: 0.12
+  FireRate: 0.15
   ShootRange: 30
   MaxAmmo: 800
   StartingAmmo: 80

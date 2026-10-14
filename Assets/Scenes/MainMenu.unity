@@ -420,7 +420,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LootCrateSpawner
   ShowTopMostFoldoutHeaderGroup: 1
   m_LootCratePrefab: {fileID: 3163969374657869339, guid: e7bceccd5d067dd40874a1bed4d9a8dc, type: 3}
-  m_CrateCount: 5
+  m_CrateCount: 3
   m_RespawnInterval: 10
   m_WeaponUnlocks:
   - WeaponIndex: 0

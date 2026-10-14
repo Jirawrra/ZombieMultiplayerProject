@@ -35,6 +35,11 @@ public class LevelProgressionManager : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        Debug.Log(
+            $"[LevelProgressionManager] OnNetworkSpawn called. " +
+            $"IsServer: {IsServer}, IsSpawned: {IsSpawned}"
+        );
+
         if (!IsServer)
             return;
 
@@ -43,7 +48,6 @@ public class LevelProgressionManager : NetworkBehaviour
 
         Debug.Log("Level progression started. Level 1.");
     }
-
 
     public void RegisterZombieKill()
     {

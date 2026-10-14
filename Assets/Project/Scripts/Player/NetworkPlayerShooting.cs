@@ -49,7 +49,7 @@ public class NetworkPlayerShooting : NetworkBehaviour
 
         UpdateAim();
 
-        if (!Mouse.current.leftButton.wasPressedThisFrame)
+        if (!Mouse.current.leftButton.isPressed)
             return;
 
         TryShoot();
@@ -212,41 +212,41 @@ public class NetworkPlayerShooting : NetworkBehaviour
         return transform.position + Vector3.up * m_ShootHeight;
     }
 
-   
-private bool ProcessHit(
-    RaycastHit hit,
-    Vector3 aimDirection,
-    WeaponData weaponData)
-{
-    IDamageable damageable =
-        hit.collider.GetComponentInParent<IDamageable>();
 
-    IKnockbackReceiver knockback =
-        hit.collider.GetComponentInParent<IKnockbackReceiver>();
-
-    if (damageable == null && knockback == null)
-        return false;
-
-    // Apply damage immediately.
-    if (damageable != null)
+    private bool ProcessHit(
+        RaycastHit hit,
+        Vector3 aimDirection,
+        WeaponData weaponData)
     {
-        int damage = Mathf.RoundToInt(weaponData.Damage);
-        damageable.TakeDamage(damage);
-    }
+        IDamageable damageable =
+            hit.collider.GetComponentInParent<IDamageable>();
 
-    // Apply knockback independently of damage.
-    if (knockback != null)
-    {
-        knockback.ApplyKnockback(
-            aimDirection,
-            weaponData.KnockbackForce,
-            weaponData.KnockbackDuration,
-            null
-        );
-    }
+        IKnockbackReceiver knockback =
+            hit.collider.GetComponentInParent<IKnockbackReceiver>();
 
-    return true;
-}
+        if (damageable == null && knockback == null)
+            return false;
+
+        // Apply damage immediately.
+        if (damageable != null)
+        {
+            int damage = Mathf.RoundToInt(weaponData.Damage);
+            damageable.TakeDamage(damage);
+        }
+
+        // Apply knockback independently of damage.
+        if (knockback != null)
+        {
+            knockback.ApplyKnockback(
+                aimDirection,
+                weaponData.KnockbackForce,
+                weaponData.KnockbackDuration,
+                null
+            );
+        }
+
+        return true;
+    }
 
 
     #endregion
