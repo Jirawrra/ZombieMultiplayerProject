@@ -57,6 +57,7 @@ public class WorldHealthBar : MonoBehaviour
 
     private void LateUpdate()
     {
+        // Follow the player's position, not its rotation.
         if (m_PlayerRoot != null)
         {
             transform.position =
@@ -72,11 +73,18 @@ public class WorldHealthBar : MonoBehaviour
         if (m_LocalCamera == null || m_BarVisual == null)
             return;
 
-        // Make the health bar face the camera.
-        m_BarVisual.rotation = Quaternion.LookRotation(
-            m_LocalCamera.transform.position - m_BarVisual.position,
-            Vector3.up
-        );
+        // Face the camera.
+        Vector3 directionToCamera =
+            m_LocalCamera.transform.position - m_BarVisual.position;
+
+        if (directionToCamera.sqrMagnitude > 0.001f)
+        {
+            m_BarVisual.rotation =
+                Quaternion.LookRotation(
+                    directionToCamera,
+                    m_LocalCamera.transform.up
+                ) * Quaternion.Euler(0f, 180f, 0f);
+        }
     }
 
 
