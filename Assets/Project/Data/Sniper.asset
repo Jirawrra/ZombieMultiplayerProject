@@ -23,8 +23,8 @@ MonoBehaviour:
   KnockbackForce: 3.5
   KnockbackDuration: 0.15
   MuzzleFlashPrefab: {fileID: 0}
-  TracerMaterial: {fileID: 0}
-  ImpactEffectPrefab: {fileID: 0}
+  TracerMaterial: {fileID: 10306, guid: 0000000000000000f000000000000000, type: 0}
+  ImpactEffectPrefab: {fileID: 5669246471909640947, guid: bfd016bff164dfc4aac33a0563922772, type: 3}
   RecoilDistance: 0.08
   RecoilRecoverySpeed: 12
   FireMovementLockDuration: 0.03
