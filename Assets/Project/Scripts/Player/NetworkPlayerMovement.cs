@@ -1,4 +1,3 @@
-
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -16,6 +15,11 @@ public class NetworkPlayerMovement : NetworkBehaviour
     private float m_FireResponseTimer;
     private float m_FireMovementMultiplier = 1f;
 
+    public Vector2 MoveInput => m_MoveInput;
+
+    public float MovementSpeedMultiplier =>
+        m_FireMovementMultiplier;
+
     private void Awake()
     {
         m_Controller = GetComponent<CharacterController>();
@@ -26,7 +30,7 @@ public class NetworkPlayerMovement : NetworkBehaviour
         if (!IsOwner || !IsSpawned)
             return;
 
-        // Update the firing response timer.
+        // Update firing response timer.
         if (m_FireResponseTimer > 0f)
         {
             m_FireResponseTimer -= Time.deltaTime;
@@ -43,12 +47,22 @@ public class NetworkPlayerMovement : NetworkBehaviour
         if (Keyboard.current == null)
             return;
 
-        if (Keyboard.current.wKey.isPressed) m_MoveInput.y += 1f;
-        if (Keyboard.current.sKey.isPressed) m_MoveInput.y -= 1f;
-        if (Keyboard.current.dKey.isPressed) m_MoveInput.x += 1f;
-        if (Keyboard.current.aKey.isPressed) m_MoveInput.x -= 1f;
+        if (Keyboard.current.wKey.isPressed)
+            m_MoveInput.y += 1f;
 
-        m_MoveInput = Vector2.ClampMagnitude(m_MoveInput, 1f);
+        if (Keyboard.current.sKey.isPressed)
+            m_MoveInput.y -= 1f;
+
+        if (Keyboard.current.dKey.isPressed)
+            m_MoveInput.x += 1f;
+
+        if (Keyboard.current.aKey.isPressed)
+            m_MoveInput.x -= 1f;
+
+        m_MoveInput = Vector2.ClampMagnitude(
+            m_MoveInput,
+            1f
+        );
     }
 
     private void FixedUpdate()
@@ -66,7 +80,9 @@ public class NetworkPlayerMovement : NetworkBehaviour
             m_MoveSpeed * m_FireMovementMultiplier;
 
         m_Controller.Move(
-            direction * currentMoveSpeed * Time.fixedDeltaTime
+            direction *
+            currentMoveSpeed *
+            Time.fixedDeltaTime
         );
     }
 
