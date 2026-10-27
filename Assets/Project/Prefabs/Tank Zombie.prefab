@@ -207,7 +207,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ZombieHealth
   ShowTopMostFoldoutHeaderGroup: 1
-  m_MaxHealth: 150
+  m_MaxHealth: 200
   m_DamageFlash: {fileID: 6208349191314975964}
 --- !u!195 &8045510108056822873
 NavMeshAgent:

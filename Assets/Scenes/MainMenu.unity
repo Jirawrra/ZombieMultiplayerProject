@@ -431,7 +431,7 @@ MonoBehaviour:
   - WeaponIndex: 2
     UnlockLevel: 3
   - WeaponIndex: 3
-    UnlockLevel: 3
+    UnlockLevel: 4
   m_SpawnAreaCenter: {fileID: 126670639}
   m_SpawnAreaSize: {x: 60, y: 0, z: 60}
   m_NavMeshSampleDistance: 3

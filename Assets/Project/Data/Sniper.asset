@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f38959095b51824bbc0de6cd65dc5fd, type: 3}
+  m_Name: Sniper
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponData
+  WeaponPrefab: {fileID: 0}
+  WeaponName: Sniper
+  Damage: 100
+  FireRate: 2
+  ShootRange: 40
+  MaxAmmo: 100
+  StartingAmmo: 40
+  AmmoPickupAmount: 30
+  KnockbackForce: 3.5
+  KnockbackDuration: 0.15
+  MuzzleFlashPrefab: {fileID: 0}
+  TracerMaterial: {fileID: 0}
+  ImpactEffectPrefab: {fileID: 0}
+  RecoilDistance: 0.08
+  RecoilRecoverySpeed: 12
+  FireMovementLockDuration: 0.03
+  FireMovementSpeedMultiplier: 0.75
+  m_CameraShakeAmplitude: 0.29
+  m_CameraShakeDuration: 0.15
+  m_CameraShakeFrequency: 30
