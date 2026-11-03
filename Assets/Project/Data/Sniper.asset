@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f38959095b51824bbc0de6cd65dc5fd, type: 3}
   m_Name: Sniper
   m_EditorClassIdentifier: Assembly-CSharp::WeaponData
-  WeaponPrefab: {fileID: 0}
+  WeaponPrefab: {fileID: 2153313441399664257, guid: b9c95edb27572fa4abd97ca3e1cf3824, type: 3}
   WeaponName: Sniper
   Damage: 100
   FireRate: 2
@@ -29,6 +29,6 @@ MonoBehaviour:
   RecoilRecoverySpeed: 12
   FireMovementLockDuration: 0.03
   FireMovementSpeedMultiplier: 0.75
-  m_CameraShakeAmplitude: 0.29
-  m_CameraShakeDuration: 0.15
-  m_CameraShakeFrequency: 30
+  m_CameraShakeAmplitude: 0.62
+  m_CameraShakeDuration: 0.19
+  m_CameraShakeFrequency: 33
