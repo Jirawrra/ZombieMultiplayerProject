@@ -19,6 +19,10 @@ GameObject:
   - component: {fileID: -234049356718777714}
   - component: {fileID: -2442048725921713634}
   - component: {fileID: 6343354999233586423}
+  - component: {fileID: 6423906597763693237}
+  - component: {fileID: -1030937718176173467}
+  - component: {fileID: -5604608929738715396}
+  - component: {fileID: 4913829212621183908}
   m_Layer: 7
   m_Name: Zombie
   m_TagString: Untagged
@@ -238,7 +242,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2992668185747459903}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c6b945a67bf6fe2428fd2d2809d1c93a, type: 3}
   m_Name: 
@@ -276,3 +280,72 @@ MonoBehaviour:
   m_FlashColor: {r: 1, g: 1, b: 1, a: 1}
   m_FlashDuration: 0.1
   m_FlashIntensity: 1
+--- !u!114 &6423906597763693237
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2992668185747459903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0038c16c34866b4f9e25c9c0dc0f7e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Behavior::Unity.Behavior.BehaviorGraphAgent
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_Graph: {fileID: 6086392681776767716, guid: 5b68ffe98016d5546a2d01ab72392c2c, type: 2}
+  m_BlackboardVariableOverridesList:
+  - rid: 2236750275429007720
+  m_OriginalGraph: {fileID: 0}
+  m_IsInitialised: 0
+  m_IsStarted: 0
+  NetcodeRunOnlyOnOwner: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 2236750275429007720
+      type: {class: 'BlackboardVariable`1[[UnityEngine.GameObject, UnityEngine.CoreModule]]', ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        GUID:
+          m_Value0: 1
+          m_Value1: 0
+        Name: Self
+        m_Value: {fileID: 2992668185747459903}
+--- !u!114 &-1030937718176173467
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2992668185747459903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6cd5778cb52662b4b999fd85ef6ec2c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieMovement
+--- !u!114 &-5604608929738715396
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2992668185747459903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb3c30b41407c7f409f6a37bc8ad764d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieBrain
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_Config: {fileID: 11400000, guid: 674ecef0b1efda242bc9805e5d91aedf, type: 2}
+--- !u!114 &4913829212621183908
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2992668185747459903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ee5d2ff646ebbe43865e5cc7081a95f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ZombiePerception

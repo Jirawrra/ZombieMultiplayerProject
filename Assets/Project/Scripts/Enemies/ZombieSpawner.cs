@@ -38,8 +38,8 @@ public class ZombieSpawner : MonoBehaviour
     [SerializeField] private int m_ForcedChasersPerRescue = 5;
     [SerializeField] private float m_DirectorCheckInterval = 2f;
 
-    private readonly List<ZombieAI> m_Zombies =
-        new List<ZombieAI>();
+    private readonly List<ZombieBrain> m_Zombies =
+     new List<ZombieBrain>();
 
     private int m_CurrentWave;
     private int m_AliveZombies;
@@ -83,7 +83,7 @@ public class ZombieSpawner : MonoBehaviour
         );
 
         StartCoroutine(WaveLoop());
-        StartCoroutine(HordeDirectorLoop());
+        //  StartCoroutine(HordeDirectorLoop());
     }
 
 
@@ -107,11 +107,11 @@ public class ZombieSpawner : MonoBehaviour
                 variant.SpawnWeight <= 0)
                 continue;
 
-            if (variant.Prefab.GetComponent<ZombieAI>() == null)
+            if (variant.Prefab.GetComponent<ZombieBrain>() == null)
             {
                 Debug.LogError(
                     $"ZombieSpawner: {variant.Prefab.name} " +
-                    "is missing ZombieAI on its root."
+                    "is missing ZombieBrain on its root."
                 );
                 return false;
             }
@@ -215,22 +215,22 @@ public class ZombieSpawner : MonoBehaviour
                     spawnPoint.rotation
                 );
 
-                ZombieAI zombieAI =
-                    zombieObject.GetComponent<ZombieAI>();
+                ZombieBrain zombieBrain =
+     zombieObject.GetComponent<ZombieBrain>();
 
                 // Only the server spawns networked zombies.
                 zombieObject.Spawn();
 
-                if (zombieAI != null)
+                if (zombieBrain != null)
                 {
-                    m_Zombies.Add(zombieAI);
+                    m_Zombies.Add(zombieBrain);
                     m_AliveZombies++;
                 }
                 else
                 {
                     Debug.LogError(
                         $"ZombieSpawner: {prefab.name} " +
-                        "has no ZombieAI."
+                        "has no ZombieBrain."
                     );
 
                     zombieObject.Despawn(true);
@@ -301,7 +301,7 @@ public class ZombieSpawner : MonoBehaviour
 
             int chasingCount = 0;
 
-            foreach (ZombieAI zombie in m_Zombies)
+            foreach (ZombieBrain zombie in m_Zombies)
             {
                 if (zombie != null && zombie.IsChasing)
                     chasingCount++;
@@ -316,7 +316,7 @@ public class ZombieSpawner : MonoBehaviour
 
             int forcedCount = 0;
 
-            foreach (ZombieAI zombie in m_Zombies)
+            foreach (ZombieBrain zombie in m_Zombies)
             {
                 if (zombie == null || zombie.IsChasing)
                     continue;
@@ -352,13 +352,13 @@ public class ZombieSpawner : MonoBehaviour
     }
 
 
-    public void NotifyZombieDied(ZombieAI zombieAI)
+    public void NotifyZombieDied(ZombieBrain zombieBrain)
     {
         if (NetworkManager.Singleton == null ||
             !NetworkManager.Singleton.IsServer)
             return;
 
-        if (zombieAI == null)
+        if (zombieBrain == null)
         {
             Debug.LogWarning(
                 "[ZombieSpawner] Received a null zombie death notification."
@@ -367,10 +367,10 @@ public class ZombieSpawner : MonoBehaviour
         }
 
         // Remove returns false if this zombie was already removed.
-        if (!m_Zombies.Remove(zombieAI))
+        if (!m_Zombies.Remove(zombieBrain))
         {
             Debug.LogWarning(
-                $"[ZombieSpawner] Zombie was not tracked: {zombieAI.name}"
+                $"[ZombieSpawner] Zombie was not tracked: {zombieBrain.name}"
             );
             return;
         }

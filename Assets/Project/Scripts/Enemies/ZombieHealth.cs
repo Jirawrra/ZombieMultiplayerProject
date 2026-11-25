@@ -75,7 +75,9 @@ public class ZombieHealth : NetworkBehaviour, IDamageable
 
         if (spawner != null)
         {
-            spawner.NotifyZombieDied(GetComponent<ZombieAI>());
+            ZombieBrain zombieBrain = GetComponent<ZombieBrain>();
+
+            spawner.NotifyZombieDied(zombieBrain);
         }
 
         NetworkObject.Despawn(true);
