@@ -17,6 +17,16 @@ public class ZombieWorldManager : MonoBehaviour
     private int m_PlayerCount;
     private float m_NextPlayerRefreshTime;
 
+    public int PlayerCount => m_PlayerCount;
+
+    public Transform GetPlayerAt(int index)
+    {
+        if (index < 0 || index >= m_PlayerCount)
+            return null;
+
+        return m_Players[index];
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)

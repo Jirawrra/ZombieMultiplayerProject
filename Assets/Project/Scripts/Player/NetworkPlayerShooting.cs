@@ -169,6 +169,12 @@ public class NetworkPlayerShooting : NetworkBehaviour
 
         m_NextServerFireTime = Time.time + weaponData.FireRate;
 
+        // Emit gunshot noise using this weapon's configuration.
+        GunshotNoise.Emit(
+            GetShootOrigin(),
+            weaponData.NoiseRadius
+        );
+
         Vector3 shootOrigin = GetShootOrigin();
         Vector3 endPosition =
             shootOrigin + aimDirection * weaponData.ShootRange;

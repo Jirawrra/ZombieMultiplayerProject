@@ -22,6 +22,9 @@ public class WeaponData : ScriptableObject
     public float KnockbackForce = 2.5f;
     public float KnockbackDuration = 0.15f;
 
+    [Header("Gunshot Noise")]
+    [Min(0f)] public float NoiseRadius = 20f;
+
     [Header("Visual Effects")]
     public GameObject MuzzleFlashPrefab;
     public Material TracerMaterial;
@@ -35,7 +38,7 @@ public class WeaponData : ScriptableObject
     public float FireMovementLockDuration = 0.03f;
     public float FireMovementSpeedMultiplier = 0.75f;
 
-     [Header("Camera Shake")]
+    [Header("Camera Shake")]
     [SerializeField, Min(0f)] private float m_CameraShakeAmplitude = 0.02f;
     [SerializeField, Min(0f)] private float m_CameraShakeDuration = 0.08f;
     [SerializeField, Min(0f)] private float m_CameraShakeFrequency = 30f;

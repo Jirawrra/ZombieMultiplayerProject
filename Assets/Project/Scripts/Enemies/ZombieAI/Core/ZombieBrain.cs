@@ -113,10 +113,7 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
                 this
             );
 
-            if (perceptionChanged)
-            {
-                SyncTargetToGraph();
-            }
+
         }
         else
         {
@@ -128,6 +125,7 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
 
         UpdateAttackRange();
 
+        SyncTargetToGraph();
         // Execute the Behavior Graph.
         m_BehaviorAgent.Update();
     }
@@ -230,6 +228,15 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
             this
         );
 
+        success &= m_BehaviorAgent.SetVariableValue(
+            "IsSearching",
+            m_Blackboard.IsSearching
+        );
+        success &= m_BehaviorAgent.SetVariableValue(
+            "IsInvestigating",
+            m_Blackboard.IsInvestigating
+        );
+
         return success;
     }
 
@@ -245,10 +252,11 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
 
         m_Blackboard.IsForcedChaser = true;
         m_Blackboard.SetTarget(target);
-        m_Blackboard.IsChasing = true;
+
 
         SyncTargetToGraph();
     }
+
 
     private void SyncTargetToGraph()
     {
@@ -269,18 +277,35 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
             m_Blackboard.LastKnownPosition
         );
 
-        Debug.Log(
-            $"[{name}] Graph Sync Results | " +
-            $"Target: {targetSet} | " +
-            $"HasTarget: {hasTargetSet} | " +
-            $"LastKnownPosition: {positionSet} | " +
-            $"HasTarget Value: {m_Blackboard.HasTarget}",
-            this
+        bool chasingSet = m_BehaviorAgent.SetVariableValue(
+            "IsChasing",
+            m_Blackboard.IsChasing
         );
 
-        m_BehaviorAgent.SetVariableValue("IsChasing", m_Blackboard.IsChasing);
-        m_BehaviorAgent.SetVariableValue("IsForcedChaser", m_Blackboard.IsForcedChaser);
+        m_BehaviorAgent.SetVariableValue(
+            "IsSearching",
+            m_Blackboard.IsSearching
+        );
+
+        m_BehaviorAgent.SetVariableValue(
+             "IsInvestigating",
+             m_Blackboard.IsInvestigating
+         );
+
+        Debug.Log(
+    $"[{name}] Graph Sync Results | " +
+    $"Target Assigned: {targetSet} | " +
+    $"HasTarget Assigned: {hasTargetSet} | " +
+    $"IsChasing Assigned: {chasingSet} | " +
+    $"C# Values: " +
+    $"HasTarget={m_Blackboard.HasTarget}, " +
+    $"IsChasing={m_Blackboard.IsChasing}, " +
+    $"IsInvestigating={m_Blackboard.IsInvestigating}, " +
+    $"IsSearching={m_Blackboard.IsSearching}",
+    this
+    );
     }
+
 
 
     private void UpdateAttackRange()

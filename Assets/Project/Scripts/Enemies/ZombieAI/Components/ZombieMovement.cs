@@ -16,7 +16,10 @@ public class ZombieMovement : MonoBehaviour
 
     public bool HasReachedDestination =>
         IsReady &&
+        m_Agent.hasPath &&
         !m_Agent.pathPending &&
+        m_Agent.pathStatus == NavMeshPathStatus.PathComplete &&
+        !float.IsInfinity(m_Agent.remainingDistance) &&
         m_Agent.remainingDistance <= m_Agent.stoppingDistance;
 
     private void Awake()
@@ -53,6 +56,7 @@ public class ZombieMovement : MonoBehaviour
         if (!IsReady)
             return false;
 
+        m_Agent.isStopped = false;
         return m_Agent.SetDestination(destination);
     }
 
@@ -62,6 +66,15 @@ public class ZombieMovement : MonoBehaviour
             return;
 
         m_Agent.isStopped = true;
+    }
+
+    public void HoldPosition()
+    {
+        if (!IsReady)
+            return;
+
+        m_Agent.isStopped = true;
+        m_Agent.ResetPath();
     }
 
     public void ResumeMovement()

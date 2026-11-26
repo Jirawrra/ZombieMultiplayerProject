@@ -10,6 +10,8 @@ public class ZombieHealth : NetworkBehaviour, IDamageable
     [Header("Hit Effects")]
     [SerializeField] private DamageFlash m_DamageFlash;
 
+    private bool m_IsDying;
+
     private NetworkVariable<int> m_CurrentHealth =
         new NetworkVariable<int>(
             100,
@@ -45,8 +47,18 @@ public class ZombieHealth : NetworkBehaviour, IDamageable
             $"Zombie health: {m_CurrentHealth.Value}/{m_MaxHealth}"
         );
 
+        ZombieAnimation animation = GetComponent<ZombieAnimation>();
+
+        // Lethal damage: start the death sequence.
         if (m_CurrentHealth.Value <= 0)
+        {
             Die();
+            return;
+        }
+
+        // Non-lethal damage: play the hit reaction.
+        if (animation != null)
+            animation.PlayHitReaction();
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -67,6 +79,29 @@ public class ZombieHealth : NetworkBehaviour, IDamageable
 
     private void Die()
     {
+        if (!IsServer || !NetworkObject.IsSpawned || m_IsDying)
+            return;
+
+        m_IsDying = true;
+
+        ZombieBrain zombieBrain = GetComponent<ZombieBrain>();
+
+        if (zombieBrain != null)
+            zombieBrain.SetMovementLocked(true);
+
+        ZombieAnimation animation = GetComponent<ZombieAnimation>();
+
+        if (animation != null)
+        {
+            animation.PlayDeathAnimation();
+            return;
+        }
+
+        FinishDeath();
+    }
+
+    public void FinishDeath()
+    {
         if (!IsServer || !NetworkObject.IsSpawned)
             return;
 
@@ -76,7 +111,6 @@ public class ZombieHealth : NetworkBehaviour, IDamageable
         if (spawner != null)
         {
             ZombieBrain zombieBrain = GetComponent<ZombieBrain>();
-
             spawner.NotifyZombieDied(zombieBrain);
         }
 

@@ -19,16 +19,23 @@ public partial class ZombieAttackAction : Action
     [SerializeReference]
     public BlackboardVariable<ZombieBrain> Zombie;
 
+    private ZombieAnimation m_Animation;
     private float m_NextAttackTime;
+    private bool m_IsWaitingForPunch;
 
     protected override Status OnStart()
     {
-        if (Zombie?.Value == null)
+        ZombieBrain zombie = Zombie?.Value;
+
+        if (zombie == null || zombie.Blackboard == null)
             return Status.Failure;
 
-        m_NextAttackTime = Time.time;
+        m_Animation = zombie.GetComponent<ZombieAnimation>();
 
-        Debug.Log($"[Attack] {Zombie.Value.name} started attacking.");
+        zombie.Movement.HoldPosition();
+
+        m_NextAttackTime = Time.time;
+        m_IsWaitingForPunch = false;
 
         return Status.Running;
     }
@@ -37,7 +44,7 @@ public partial class ZombieAttackAction : Action
     {
         ZombieBrain zombie = Zombie?.Value;
 
-        if (zombie == null || zombie.Blackboard == null)
+        if (zombie == null || zombie.Blackboard == null || m_Animation == null)
             return Status.Failure;
 
         if (zombie.Blackboard.IsMovementLocked)
@@ -56,21 +63,19 @@ public partial class ZombieAttackAction : Action
         if (distance > zombie.Config.AttackRange)
             return Status.Failure;
 
+        if (m_IsWaitingForPunch)
+        {
+            if (!m_Animation.IsPunchFinished)
+                return Status.Running;
+
+            m_IsWaitingForPunch = false;
+            m_NextAttackTime = Time.time + zombie.Config.AttackCooldown;
+        }
+
         if (Time.time >= m_NextAttackTime)
         {
-            IDamageable damageable = target.GetComponent<IDamageable>();
-
-            if (damageable == null)
-                return Status.Failure;
-
-            damageable.TakeDamage(zombie.Config.AttackDamage);
-
-            m_NextAttackTime = Time.time + zombie.Config.AttackCooldown;
-
-            Debug.Log(
-                $"[Attack] {zombie.name} damaged {target.name} " +
-                $"for {zombie.Config.AttackDamage} damage."
-            );
+            m_Animation.SetAttacking(true);
+            m_IsWaitingForPunch = true;
         }
 
         return Status.Running;
@@ -78,6 +83,18 @@ public partial class ZombieAttackAction : Action
 
     protected override void OnEnd()
     {
-        // No movement cleanup is needed here.
+        ZombieBrain zombie = Zombie?.Value;
+
+        if (m_Animation != null)
+            m_Animation.SetAttacking(false);
+
+        if (zombie != null &&
+            zombie.Blackboard != null &&
+            !zombie.Blackboard.IsMovementLocked)
+        {
+            zombie.Movement.HoldPosition();
+        }
+
+        m_IsWaitingForPunch = false;
     }
 }

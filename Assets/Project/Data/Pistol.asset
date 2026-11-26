@@ -22,6 +22,7 @@ MonoBehaviour:
   AmmoPickupAmount: 40
   KnockbackForce: 2.5
   KnockbackDuration: 0.15
+  NoiseRadius: 20
   MuzzleFlashPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
   TracerMaterial: {fileID: 2100000, guid: f2365145a67c3d2469ac79393affea26, type: 2}
   ImpactEffectPrefab: {fileID: 8782009059513614302, guid: 171dda363e9efd94ca9bc63e38ca9658, type: 3}

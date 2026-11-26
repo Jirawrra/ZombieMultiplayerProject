@@ -20,6 +20,17 @@ public class ZombieConfig : ScriptableObject
     public float DetectionRange = 12f;
     public float TargetCheckInterval = 0.35f;
 
+    [Header("Vision")]
+    [Range(0f, 360f)]
+    public float FieldOfViewAngle = 120f;
+    public LayerMask VisionBlockerMask;
+    public float VisionOriginHeight = 1.5f;
+
+    [Header("Hearing")]
+    [Min(0f)]
+    public float HearingRange = 20f;
+
+
     [Header("Wandering")]
     public float WanderRadius = 7f;
     public float WanderPauseMin = 1f;
@@ -31,6 +42,9 @@ public class ZombieConfig : ScriptableObject
     [Header("Lost Target")]
     public float LostPauseDuration = 1.5f;
     public float SearchDuration = 4f;
+    public float InvestigationRadius = 3f;
+    public float SearchRadius = 4f;
+    public float LostTargetGracePeriod = 1.5f;
 
     [Header("Performance")]
     public float AIUpdateInterval = 0.15f;
@@ -45,4 +59,6 @@ public class ZombieConfig : ScriptableObject
 
     [Header("Horde Coordination")]
     public float RepositionInterval = 1f;
+
+
 }
