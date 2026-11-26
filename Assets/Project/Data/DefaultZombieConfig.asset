@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: DefaultZombieConfig
   m_EditorClassIdentifier: Assembly-CSharp::ZombieConfig
   AttackDamage: 10
-  AttackRange: 1.5
+  AttackRange: 3
   AttackCooldown: 1.2
   MoveSpeed: 3.5
   DetectionRange: 12

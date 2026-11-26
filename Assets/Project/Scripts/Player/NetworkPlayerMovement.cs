@@ -1,51 +1,251 @@
 
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
-[RequireComponent(typeof(CharacterController))]
+[RequireComponent(typeof(PlayerInput))]
+[RequireComponent(typeof(PlayerMovementMotor))]
 public class NetworkPlayerMovement : NetworkBehaviour
 {
-    [Header("Movement")]
-    [SerializeField] private float m_MoveSpeed = 5f;
+    [Header("References")]
+    [SerializeField] private PlayerMovementConfig m_Config;
 
-    [Header("Sprint")]
-    [SerializeField] private float m_SprintMultiplier = 1.5f;
+    [Header("Network Input")]
+    [SerializeField, Min(1f)]
+    private float m_InputSendRate = 30f;
 
-    [Header("Dash")]
-    [SerializeField] private float m_DashSpeed = 14f;
-    [SerializeField] private float m_DashDuration = 0.2f;
-    [SerializeField] private float m_DashCooldown = 1f;
+    [Header("Network Aiming")]
+    [SerializeField, Min(1f)]
+    private float m_AimSendRate = 30f;
 
-    [Header("Dash Aim")]
-    [SerializeField] private LayerMask m_GroundLayer;
-    [SerializeField] private float m_DashAimDistance = 100f;
+    [SerializeField, Min(0f)]
+    private float m_MinAimAngle = 1.5f;
 
-    private CharacterController m_Controller;
+    private float m_NextAimSendTime;
+    private Vector3 m_LastSentAimDirection;
+    private bool m_HasSentAimDirection;
+
+    private float m_NextInputSendTime;
+
+    private PlayerInput m_PlayerInput;
+    private PlayerMovementMotor m_MovementMotor;
     private Camera m_PlayerCamera;
 
-    private Vector2 m_MoveInput;
-    private Vector3 m_DashDirection;
+    // Server-side input state.
+    private Vector2 m_ServerMoveInput;
+    private bool m_ServerSprintHeld;
 
-    private float m_DashTimer;
-    private float m_DashCooldownTimer;
+    // Server-side movement state.
+    private float m_FiringTimer;
+    private float m_FiringSpeedMultiplier = 1f;
 
-    private float m_FireResponseTimer;
-    private float m_FireMovementMultiplier = 1f;
+    public Vector2 MoveInput =>
+        IsOwner ? m_PlayerInput.MoveInput : m_ServerMoveInput;
 
-    private bool m_IsSprinting;
+    public override void OnNetworkSpawn()
+    {
+        m_NextInputSendTime = 0f;
+    }
 
-    public Vector2 MoveInput => m_MoveInput;
+    public float LocalMoveSpeed
+    {
+        get
+        {
+            if (m_Config == null || m_PlayerInput == null)
+                return 0f;
 
-    public float MovementSpeedMultiplier =>
-        m_FireMovementMultiplier;
+            float speed = m_Config.MoveSpeed;
 
-    private bool IsDashing => m_DashTimer > 0f;
+            if (m_PlayerInput.SprintHeld)
+                speed *= m_Config.SprintMultiplier;
+
+            return speed;
+        }
+    }
+
+
+    public float MovementSpeedMultiplier
+    {
+        get
+        {
+            if (m_Config == null)
+                return 1f;
+
+            float multiplier = m_ServerSprintHeld
+                ? m_Config.SprintMultiplier
+                : 1f;
+
+            if (m_FiringTimer > 0f)
+                multiplier *= m_FiringSpeedMultiplier;
+
+            return multiplier;
+        }
+    }
+
+    #region Unity Lifecycle
 
     private void Awake()
     {
-        m_Controller = GetComponent<CharacterController>();
+        m_PlayerInput = GetComponent<PlayerInput>();
+        m_MovementMotor = GetComponent<PlayerMovementMotor>();
     }
+
+    private void Update()
+    {
+        if (!IsSpawned || m_Config == null)
+            return;
+
+        if (IsOwner && Time.time >= m_NextInputSendTime)
+        {
+            float sendInterval = 1f / m_InputSendRate;
+
+            m_NextInputSendTime = Time.time + sendInterval;
+
+            SubmitInputRpc(
+                m_PlayerInput.MoveInput,
+                m_PlayerInput.SprintHeld
+            );
+        }
+
+        if (IsServer)
+            SimulateMovement();
+    }
+
+    #endregion
+
+    #region Input
+
+    [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
+    private void SubmitInputRpc(
+        Vector2 moveInput,
+        bool sprintHeld)
+    {
+        m_ServerMoveInput = Vector2.ClampMagnitude(
+            moveInput,
+            1f
+        );
+
+        m_ServerSprintHeld = sprintHeld;
+    }
+
+    #endregion
+
+    #region Movement
+
+    private void SimulateMovement()
+    {
+        float speed = m_Config.MoveSpeed;
+
+        if (m_ServerSprintHeld)
+            speed *= m_Config.SprintMultiplier;
+
+        if (m_FiringTimer > 0f)
+        {
+            speed *= m_FiringSpeedMultiplier;
+            m_FiringTimer -= Time.deltaTime;
+        }
+        else
+        {
+            m_FiringTimer = 0f;
+            m_FiringSpeedMultiplier = 1f;
+        }
+
+        m_MovementMotor.Move(
+            m_ServerMoveInput,
+            speed,
+            Time.deltaTime
+        );
+    }
+
+    #endregion
+
+    #region Aiming
+
+    public void SetAimDirection(Vector3 aimDirection)
+    {
+        if (!IsOwner || !IsSpawned)
+            return;
+
+        aimDirection.y = 0f;
+
+        if (aimDirection.sqrMagnitude < 0.001f)
+            return;
+
+        aimDirection.Normalize();
+
+        if (Time.time < m_NextAimSendTime)
+            return;
+
+        if (m_HasSentAimDirection)
+        {
+            float angleDifference = Vector3.Angle(
+                m_LastSentAimDirection,
+                aimDirection
+            );
+
+            if (angleDifference < m_MinAimAngle)
+                return;
+        }
+
+        m_LastSentAimDirection = aimDirection;
+        m_HasSentAimDirection = true;
+
+        m_NextAimSendTime =
+            Time.time + (1f / m_AimSendRate);
+
+        SubmitAimDirectionRpc(aimDirection);
+    }
+
+    [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
+    private void SubmitAimDirectionRpc(Vector3 aimDirection)
+    {
+        aimDirection.y = 0f;
+
+        if (aimDirection.sqrMagnitude < 0.001f)
+            return;
+
+        transform.rotation = Quaternion.LookRotation(
+            aimDirection.normalized
+        );
+    }
+
+    #endregion
+
+    #region Firing Response
+
+    public void ApplyFiringMovementResponse(
+        float duration,
+        float speedMultiplier)
+    {
+        if (!IsOwner || !IsSpawned)
+            return;
+
+        ApplyFiringResponseRpc(
+            duration,
+            speedMultiplier
+        );
+    }
+
+    [Rpc(SendTo.Server)]
+    private void ApplyFiringResponseRpc(
+        float duration,
+        float speedMultiplier)
+    {
+        if (duration <= 0f)
+            return;
+
+        m_FiringTimer = Mathf.Max(
+            m_FiringTimer,
+            duration
+        );
+
+        m_FiringSpeedMultiplier = Mathf.Clamp01(
+            speedMultiplier
+        );
+    }
+
+    #endregion
+
+    #region Camera
 
     public void SetPlayerCamera(Camera playerCamera)
     {
@@ -55,187 +255,5 @@ public class NetworkPlayerMovement : NetworkBehaviour
         m_PlayerCamera = playerCamera;
     }
 
-    private void Update()
-    {
-        if (!IsOwner || !IsSpawned)
-            return;
-
-        UpdateTimers();
-        ReadMovementInput();
-        ReadSprintInput();
-        ReadDashInput();
-    }
-
-    private void UpdateTimers()
-    {
-        // Firing response
-        if (m_FireResponseTimer > 0f)
-        {
-            m_FireResponseTimer -= Time.deltaTime;
-
-            if (m_FireResponseTimer <= 0f)
-            {
-                m_FireResponseTimer = 0f;
-                m_FireMovementMultiplier = 1f;
-            }
-        }
-
-        // Dash duration
-        if (m_DashTimer > 0f)
-            m_DashTimer -= Time.deltaTime;
-
-        // Dash cooldown
-        if (m_DashCooldownTimer > 0f)
-            m_DashCooldownTimer -= Time.deltaTime;
-    }
-
-    private void ReadMovementInput()
-    {
-        m_MoveInput = Vector2.zero;
-
-        if (Keyboard.current == null)
-            return;
-
-        if (Keyboard.current.wKey.isPressed)
-            m_MoveInput.y += 1f;
-
-        if (Keyboard.current.sKey.isPressed)
-            m_MoveInput.y -= 1f;
-
-        if (Keyboard.current.dKey.isPressed)
-            m_MoveInput.x += 1f;
-
-        if (Keyboard.current.aKey.isPressed)
-            m_MoveInput.x -= 1f;
-
-        m_MoveInput = Vector2.ClampMagnitude(
-            m_MoveInput,
-            1f
-        );
-    }
-
-    private void ReadSprintInput()
-    {
-        if (Keyboard.current == null)
-        {
-            m_IsSprinting = false;
-            return;
-        }
-
-        m_IsSprinting =
-            Keyboard.current.leftShiftKey.isPressed ||
-            Keyboard.current.rightShiftKey.isPressed;
-    }
-
-    private void ReadDashInput()
-    {
-        if (Mouse.current == null)
-            return;
-
-        if (!Mouse.current.rightButton.wasPressedThisFrame)
-            return;
-
-        if (IsDashing || m_DashCooldownTimer > 0f)
-            return;
-
-        StartDash();
-    }
-
-    private bool TryGetDashDirection(out Vector3 direction)
-    {
-        direction = Vector3.zero;
-
-        if (m_PlayerCamera == null || Mouse.current == null)
-            return false;
-
-        Ray ray = m_PlayerCamera.ScreenPointToRay(
-            Mouse.current.position.ReadValue()
-        );
-
-        if (!Physics.Raycast(
-            ray,
-            out RaycastHit hit,
-            m_DashAimDistance,
-            m_GroundLayer))
-        {
-            return false;
-        }
-
-        Vector3 targetDirection =
-            hit.point - transform.position;
-
-        targetDirection.y = 0f;
-
-        if (targetDirection.sqrMagnitude < 0.01f)
-            return false;
-
-        direction = targetDirection.normalized;
-
-        return true;
-    }
-
-    private void StartDash()
-    {
-        if (!TryGetDashDirection(out Vector3 direction))
-            return;
-
-        m_DashDirection = direction;
-
-        m_DashTimer = m_DashDuration;
-        m_DashCooldownTimer = m_DashCooldown;
-    }
-
-    private void FixedUpdate()
-    {
-        if (!IsOwner || !IsSpawned)
-            return;
-
-        // Dash overrides normal movement.
-        if (IsDashing)
-        {
-            m_Controller.Move(
-                m_DashDirection *
-                m_DashSpeed *
-                Time.fixedDeltaTime
-            );
-
-            return;
-        }
-
-        Vector3 direction = new Vector3(
-            m_MoveInput.x,
-            0f,
-            m_MoveInput.y
-        );
-
-        float sprintMultiplier =
-            m_IsSprinting ? m_SprintMultiplier : 1f;
-
-        float currentMoveSpeed =
-            m_MoveSpeed *
-            sprintMultiplier *
-            m_FireMovementMultiplier;
-
-        m_Controller.Move(
-            direction *
-            currentMoveSpeed *
-            Time.fixedDeltaTime
-        );
-    }
-
-    public void ApplyFiringMovementResponse(
-        float duration,
-        float speedMultiplier)
-    {
-        if (!IsOwner || !IsSpawned)
-            return;
-
-        m_FireResponseTimer = Mathf.Max(
-            m_FireResponseTimer,
-            duration
-        );
-
-        m_FireMovementMultiplier =
-            Mathf.Clamp01(speedMultiplier);
-    }
+    #endregion
 }

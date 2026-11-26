@@ -5,6 +5,9 @@ using UnityEngine;
 [RequireComponent(typeof(NetworkPlayerMovement))]
 public class PlayerCameraSetup : NetworkBehaviour
 {
+    [Header("References")]
+    [SerializeField] private Transform m_VisualRoot;
+
     private NetworkPlayerMovement m_PlayerMovement;
 
     private void Awake()
@@ -29,7 +32,13 @@ public class PlayerCameraSetup : NetworkBehaviour
             mainCamera.GetComponent<PlayerCameraFollow>();
 
         if (cameraFollow != null)
-            cameraFollow.SetTarget(transform);
+        {
+            Transform followTarget = m_VisualRoot != null
+                ? m_VisualRoot
+                : transform;
+
+            cameraFollow.SetTarget(followTarget);
+        }
 
         m_PlayerMovement.SetPlayerCamera(mainCamera);
     }

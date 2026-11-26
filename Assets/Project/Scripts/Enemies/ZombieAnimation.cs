@@ -208,7 +208,8 @@ public class ZombieAnimation : NetworkBehaviour
         if (distance > m_Zombie.Config.AttackRange)
             return;
 
-        IDamageable damageable = target.GetComponent<IDamageable>();
+        IDamageable damageable =
+     target.GetComponentInParent<IDamageable>();
 
         if (damageable == null)
             return;

@@ -75,7 +75,7 @@ public class NetworkPlayerShooting : NetworkBehaviour
         if (aimDirection.sqrMagnitude < 0.001f)
             return;
 
-        transform.rotation = Quaternion.LookRotation(aimDirection);
+        m_PlayerMovement?.SetAimDirection(aimDirection);
     }
 
     private Vector3 GetAimDirection()
