@@ -13,13 +13,8 @@ public class PlayerMovementPrediction : NetworkBehaviour
     [SerializeField, Min(0f)]
     private float m_MaxVisualLead = 0.35f;
 
-    [SerializeField, Min(1f)]
-    private float m_PredictionAcceleration = 80f;
-
-    private Vector3 m_PredictedVelocity;
-
     [SerializeField, Min(0f)]
-    private float m_CorrectionSpeed = 3f;
+    private float m_CorrectionSpeed = 5f;
 
     private Vector3 m_InitialLocalPosition;
     private Vector3 m_PreviousRootPosition;
@@ -48,12 +43,13 @@ public class PlayerMovementPrediction : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        if (m_VisualRoot == null)
+            return;
+
         m_PreviousRootPosition = transform.position;
         m_VisualOffset = Vector3.zero;
-        m_PredictedVelocity = Vector3.zero;
 
-        if (m_VisualRoot != null)
-            m_InitialLocalPosition = m_VisualRoot.localPosition;
+        m_InitialLocalPosition = m_VisualRoot.localPosition;
     }
 
     private void LateUpdate()
@@ -74,7 +70,7 @@ public class PlayerMovementPrediction : NetworkBehaviour
         if (deltaTime <= 0f)
             return;
 
-        // Measure authoritative movement.
+        // Measure server-authoritative root movement.
         Vector3 rootPosition = transform.position;
 
         Vector3 rootDelta =
@@ -82,13 +78,12 @@ public class PlayerMovementPrediction : NetworkBehaviour
 
         m_PreviousRootPosition = rootPosition;
 
-        // Ignore vertical movement.
         rootDelta = Vector3.ProjectOnPlane(
             rootDelta,
             Vector3.up
         );
 
-        // Predict local movement.
+        // Read current local input.
         Vector2 input = m_Movement.MoveInput;
 
         Vector3 predictedDirection = new Vector3(
@@ -100,42 +95,33 @@ public class PlayerMovementPrediction : NetworkBehaviour
         if (predictedDirection.sqrMagnitude > 1f)
             predictedDirection.Normalize();
 
-        // Calculate the desired local movement velocity.
-        Vector3 targetVelocity =
-            predictedDirection * m_Movement.LocalMoveSpeed;
-
-        // Smooth acceleration and direction changes.
-        m_PredictedVelocity = Vector3.MoveTowards(
-            m_PredictedVelocity,
-            targetVelocity,
-            m_PredictionAcceleration * deltaTime
-        );
-
-        // Calculate predicted movement.
+        // Predict local movement immediately.
         Vector3 predictedDelta =
-            m_PredictedVelocity * deltaTime;
+            predictedDirection *
+            m_Movement.LocalMoveSpeed *
+            deltaTime;
 
-        // Add local prediction and remove server-confirmed movement.
+        // Add prediction and remove server-confirmed movement.
         m_VisualOffset += predictedDelta;
         m_VisualOffset -= rootDelta;
 
-        // Limit visual lead.
+        // Prevent excessive visual separation.
         m_VisualOffset = Vector3.ClampMagnitude(
             m_VisualOffset,
             m_MaxVisualLead
         );
 
-        // Only correct leftover offset when movement stops.
-        if (input.sqrMagnitude < 0.001f)
-        {
-            m_VisualOffset = Vector3.MoveTowards(
-                m_VisualOffset,
-                Vector3.zero,
-                m_CorrectionSpeed * deltaTime
-            );
-        }
+        // Gradually remove leftover offset when input stops.
+        // if (input.sqrMagnitude < 0.001f)
+        // {
+        //     m_VisualOffset = Vector3.MoveTowards(
+        //         m_VisualOffset,
+        //         Vector3.zero,
+        //         m_CorrectionSpeed * deltaTime
+        //     );
+        // }
 
-        // Apply the visual offset.
+        // Convert world-space offset to local space.
         Vector3 localOffset =
             transform.InverseTransformVector(m_VisualOffset);
 
@@ -146,6 +132,11 @@ public class PlayerMovementPrediction : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         if (m_VisualRoot != null)
-            m_VisualRoot.localPosition = m_InitialLocalPosition;
+        {
+            m_VisualRoot.localPosition =
+                m_InitialLocalPosition;
+        }
+
+        m_VisualOffset = Vector3.zero;
     }
 }

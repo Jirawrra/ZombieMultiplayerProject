@@ -2,18 +2,10 @@
 using Unity.Netcode;
 using UnityEngine;
 
-[RequireComponent(typeof(NetworkPlayerMovement))]
 public class PlayerCameraSetup : NetworkBehaviour
 {
     [Header("References")]
-    [SerializeField] private Transform m_VisualRoot;
-
-    private NetworkPlayerMovement m_PlayerMovement;
-
-    private void Awake()
-    {
-        m_PlayerMovement = GetComponent<NetworkPlayerMovement>();
-    }
+    [SerializeField] private Transform m_CameraTarget;
 
     public override void OnNetworkSpawn()
     {
@@ -31,15 +23,19 @@ public class PlayerCameraSetup : NetworkBehaviour
         PlayerCameraFollow cameraFollow =
             mainCamera.GetComponent<PlayerCameraFollow>();
 
-        if (cameraFollow != null)
+        if (cameraFollow == null)
         {
-            Transform followTarget = m_VisualRoot != null
-                ? m_VisualRoot
-                : transform;
-
-            cameraFollow.SetTarget(followTarget);
+            Debug.LogWarning(
+                "PlayerCameraFollow component not found.",
+                mainCamera
+            );
+            return;
         }
 
-        m_PlayerMovement.SetPlayerCamera(mainCamera);
+        Transform followTarget = m_CameraTarget != null
+            ? m_CameraTarget
+            : transform;
+
+        cameraFollow.SetTarget(followTarget);
     }
 }

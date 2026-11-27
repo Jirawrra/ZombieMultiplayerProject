@@ -4408,7 +4408,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCameraFollow
   m_Offset: {x: 0, y: 45, z: -30}
-  m_FollowSpeed: 3
+  m_FollowSpeed: 4
   m_CameraRotation: {x: 55, y: 0, z: 0}
 --- !u!114 &1900049158
 MonoBehaviour:

@@ -536,7 +536,6 @@ GameObject:
   - component: {fileID: 8020872335396949543}
   - component: {fileID: 576577655628255429}
   - component: {fileID: -1283643693511415863}
-  - component: {fileID: 2373726736046576420}
   - component: {fileID: 7459353608177160008}
   - component: {fileID: 7499145525870204033}
   - component: {fileID: 4430431136486743752}
@@ -544,6 +543,8 @@ GameObject:
   - component: {fileID: 4644364632151166675}
   - component: {fileID: 1383940033711555851}
   - component: {fileID: 5812587241749144693}
+  - component: {fileID: -7423851867908385403}
+  - component: {fileID: -8758819322390892611}
   m_Layer: 9
   m_Name: Player
   m_TagString: Player
@@ -772,28 +773,11 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   m_Config: {fileID: 11400000, guid: 076232bc4c3a7e44fa41870fcf4f530f, type: 2}
   m_InputSendRate: 30
-  m_AimSendRate: 30
-  m_MinAimAngle: 1.5
---- !u!114 &2373726736046576420
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2470730046026397422}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 24bed69eb04bd114591b8ec8d14ec3a9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NetworkPlayerShooting
-  ShowTopMostFoldoutHeaderGroup: 1
-  m_WeaponManager: {fileID: 7459353608177160008}
-  m_ShootHeight: 0.8
-  m_GroundMask:
-    serializedVersion: 2
-    m_Bits: 256
-  m_TracerPrefab: {fileID: 1581555418043623219, guid: efbd4587828b80b4cbf0690a25d4fc81, type: 3}
-  m_DefaultMuzzleFlashPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
+  m_DashDistance: 5
+  m_DashDuration: 0.14
+  m_DashRechargeTime: 1.25
+  m_PostDashFreezeDuration: 0.1
+  m_MaxDashCharges: 2
 --- !u!114 &7459353608177160008
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -837,7 +821,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCameraSetup
   ShowTopMostFoldoutHeaderGroup: 1
-  m_VisualRoot: {fileID: 4162877942382452756}
+  m_CameraTarget: {fileID: 0}
 --- !u!114 &6284328302708994705
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -912,9 +896,49 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   m_VisualRoot: {fileID: 0}
   m_Movement: {fileID: -1283643693511415863}
-  m_MaxVisualLead: 0.45
-  m_PredictionAcceleration: 60
-  m_CorrectionSpeed: 2
+  m_MaxVisualLead: 1
+  m_CorrectionSpeed: 10
+--- !u!114 &-7423851867908385403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2470730046026397422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3387b6dca90daea46bae88000b15c03d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerShooting
+  m_WeaponManager: {fileID: 7459353608177160008}
+  m_PlayerMovement: {fileID: -1283643693511415863}
+  m_CombatNetwork: {fileID: -8758819322390892611}
+  m_GroundMask:
+    serializedVersion: 2
+    m_Bits: 256
+  m_AimVisual: {fileID: 0}
+  m_TracerPrefab: {fileID: 1581555418043623219, guid: efbd4587828b80b4cbf0690a25d4fc81, type: 3}
+  m_DefaultMuzzleFlashPrefab: {fileID: 7298294578853042648, guid: a783b5634d5e1c04ab9ed855e9dbc180, type: 3}
+  m_PlayerInput: {fileID: 0}
+--- !u!114 &-8758819322390892611
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2470730046026397422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c69b236015aa834bba34a2288f1743e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCombatNetwork
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_WeaponManager: {fileID: 7459353608177160008}
+  m_PlayerShooting: {fileID: -7423851867908385403}
+  m_PlayerMovement: {fileID: -1283643693511415863}
+  m_ShootHeight: 0.8
+  m_AimSendRate: 30
+  m_MinAimAngle: 1.5
 --- !u!1 &4206084489717229309
 GameObject:
   m_ObjectHideFlags: 0

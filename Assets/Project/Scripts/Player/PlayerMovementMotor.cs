@@ -29,12 +29,29 @@ public class PlayerMovementMotor : MonoBehaviour
         if (moveDirection.sqrMagnitude > 1f)
             moveDirection.Normalize();
 
+        MoveWorldDirection(
+            moveDirection,
+            moveSpeed,
+            deltaTime
+        );
+    }
+
+    public void MoveWorldDirection(
+        Vector3 worldDirection,
+        float moveSpeed,
+        float deltaTime)
+    {
+        worldDirection.y = 0f;
+
+        if (worldDirection.sqrMagnitude > 1f)
+            worldDirection.Normalize();
+
         if (m_Controller.isGrounded && m_VerticalVelocity < 0f)
             m_VerticalVelocity = -2f;
 
         m_VerticalVelocity += Gravity * deltaTime;
 
-        Vector3 velocity = moveDirection * moveSpeed;
+        Vector3 velocity = worldDirection * moveSpeed;
         velocity.y = m_VerticalVelocity;
 
         m_Controller.Move(velocity * deltaTime);

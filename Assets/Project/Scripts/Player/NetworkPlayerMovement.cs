@@ -13,22 +13,26 @@ public class NetworkPlayerMovement : NetworkBehaviour
     [SerializeField, Min(1f)]
     private float m_InputSendRate = 30f;
 
-    [Header("Network Aiming")]
-    [SerializeField, Min(1f)]
-    private float m_AimSendRate = 30f;
+    [Header("Dash Settings")]
+    [SerializeField, Min(0.1f)]
+    private float m_DashDistance = 5f;
+
+    [SerializeField, Min(0.05f)]
+    private float m_DashDuration = 0.2f;
 
     [SerializeField, Min(0f)]
-    private float m_MinAimAngle = 1.5f;
+    private float m_DashRechargeTime = 1.5f;
 
-    private float m_NextAimSendTime;
-    private Vector3 m_LastSentAimDirection;
-    private bool m_HasSentAimDirection;
+    [SerializeField, Min(0f)]
+    private float m_PostDashFreezeDuration = 0.12f;
+
+    [SerializeField, Min(1)]
+    private int m_MaxDashCharges = 2;
 
     private float m_NextInputSendTime;
 
     private PlayerInput m_PlayerInput;
     private PlayerMovementMotor m_MovementMotor;
-    private Camera m_PlayerCamera;
 
     // Server-side input state.
     private Vector2 m_ServerMoveInput;
@@ -38,13 +42,16 @@ public class NetworkPlayerMovement : NetworkBehaviour
     private float m_FiringTimer;
     private float m_FiringSpeedMultiplier = 1f;
 
+    // Server-side dash state.
+    private Vector3 m_ServerDashDirection;
+    private float m_ServerDashTimer;
+    private float m_PostDashFreezeTimer;
+
+    private int m_ServerDashCharges;
+    private float m_NextDashRechargeTime;
+
     public Vector2 MoveInput =>
         IsOwner ? m_PlayerInput.MoveInput : m_ServerMoveInput;
-
-    public override void OnNetworkSpawn()
-    {
-        m_NextInputSendTime = 0f;
-    }
 
     public float LocalMoveSpeed
     {
@@ -61,7 +68,6 @@ public class NetworkPlayerMovement : NetworkBehaviour
             return speed;
         }
     }
-
 
     public float MovementSpeedMultiplier
     {
@@ -89,6 +95,17 @@ public class NetworkPlayerMovement : NetworkBehaviour
         m_MovementMotor = GetComponent<PlayerMovementMotor>();
     }
 
+    public override void OnNetworkSpawn()
+    {
+        m_NextInputSendTime = 0f;
+
+        if (IsServer)
+        {
+            m_ServerDashCharges = m_MaxDashCharges;
+            m_NextDashRechargeTime = 0f;
+        }
+    }
+
     private void Update()
     {
         if (!IsSpawned || m_Config == null)
@@ -107,7 +124,10 @@ public class NetworkPlayerMovement : NetworkBehaviour
         }
 
         if (IsServer)
+        {
+            RechargeDashCharges();
             SimulateMovement();
+        }
     }
 
     #endregion
@@ -133,6 +153,41 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
     private void SimulateMovement()
     {
+        // Active dash movement.
+        if (m_ServerDashTimer > 0f)
+        {
+            float dashSpeed = m_DashDistance / m_DashDuration;
+
+            m_MovementMotor.MoveWorldDirection(
+                m_ServerDashDirection,
+                dashSpeed,
+                Time.deltaTime
+            );
+
+            m_ServerDashTimer -= Time.deltaTime;
+
+            if (m_ServerDashTimer <= 0f)
+            {
+                m_ServerDashTimer = 0f;
+                m_PostDashFreezeTimer = m_PostDashFreezeDuration;
+            }
+
+            return;
+        }
+
+        // Brief recovery after the dash.
+        if (m_PostDashFreezeTimer > 0f)
+        {
+            m_MovementMotor.MoveWorldDirection(
+                Vector3.zero,
+                0f,
+                Time.deltaTime
+            );
+
+            m_PostDashFreezeTimer -= Time.deltaTime;
+            return;
+        }
+
         float speed = m_Config.MoveSpeed;
 
         if (m_ServerSprintHeld)
@@ -158,9 +213,9 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
     #endregion
 
-    #region Aiming
+    #region Dash
 
-    public void SetAimDirection(Vector3 aimDirection)
+    public void RequestDash(Vector3 aimDirection)
     {
         if (!IsOwner || !IsSpawned)
             return;
@@ -170,42 +225,69 @@ public class NetworkPlayerMovement : NetworkBehaviour
         if (aimDirection.sqrMagnitude < 0.001f)
             return;
 
-        aimDirection.Normalize();
-
-        if (Time.time < m_NextAimSendTime)
-            return;
-
-        if (m_HasSentAimDirection)
-        {
-            float angleDifference = Vector3.Angle(
-                m_LastSentAimDirection,
-                aimDirection
-            );
-
-            if (angleDifference < m_MinAimAngle)
-                return;
-        }
-
-        m_LastSentAimDirection = aimDirection;
-        m_HasSentAimDirection = true;
-
-        m_NextAimSendTime =
-            Time.time + (1f / m_AimSendRate);
-
-        SubmitAimDirectionRpc(aimDirection);
+        RequestDashRpc(aimDirection.normalized);
     }
 
-    [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
-    private void SubmitAimDirectionRpc(Vector3 aimDirection)
+    [Rpc(SendTo.Server)]
+    private void RequestDashRpc(Vector3 aimDirection)
     {
+        if (!IsServer)
+            return;
+
+        // Cannot dash without a charge.
+        if (m_ServerDashCharges <= 0)
+            return;
+
+        // Prevent overlapping dashes or dashing during recovery.
+        if (m_ServerDashTimer > 0f ||
+            m_PostDashFreezeTimer > 0f)
+            return;
+
         aimDirection.y = 0f;
 
         if (aimDirection.sqrMagnitude < 0.001f)
             return;
 
-        transform.rotation = Quaternion.LookRotation(
-            aimDirection.normalized
-        );
+        bool wasAtFullCharges =
+            m_ServerDashCharges == m_MaxDashCharges;
+
+        m_ServerDashCharges--;
+
+        // Start the recharge timer when leaving full charges.
+        if (wasAtFullCharges)
+        {
+            m_NextDashRechargeTime =
+                Time.time + m_DashRechargeTime;
+        }
+
+        m_ServerDashDirection = aimDirection.normalized;
+        m_ServerDashTimer = m_DashDuration;
+
+        // Clear firing movement penalties during dash.
+        m_FiringTimer = 0f;
+        m_FiringSpeedMultiplier = 1f;
+    }
+
+    private void RechargeDashCharges()
+    {
+        if (m_ServerDashCharges >= m_MaxDashCharges)
+            return;
+
+        if (Time.time < m_NextDashRechargeTime)
+            return;
+
+        m_ServerDashCharges++;
+
+        // Continue recharging until both charges are restored.
+        if (m_ServerDashCharges < m_MaxDashCharges)
+        {
+            m_NextDashRechargeTime =
+                Time.time + m_DashRechargeTime;
+        }
+        else
+        {
+            m_NextDashRechargeTime = 0f;
+        }
     }
 
     #endregion
@@ -230,7 +312,7 @@ public class NetworkPlayerMovement : NetworkBehaviour
         float duration,
         float speedMultiplier)
     {
-        if (duration <= 0f)
+        if (duration <= 0f || m_ServerDashTimer > 0f)
             return;
 
         m_FiringTimer = Mathf.Max(
@@ -241,18 +323,6 @@ public class NetworkPlayerMovement : NetworkBehaviour
         m_FiringSpeedMultiplier = Mathf.Clamp01(
             speedMultiplier
         );
-    }
-
-    #endregion
-
-    #region Camera
-
-    public void SetPlayerCamera(Camera playerCamera)
-    {
-        if (!IsOwner)
-            return;
-
-        m_PlayerCamera = playerCamera;
     }
 
     #endregion
