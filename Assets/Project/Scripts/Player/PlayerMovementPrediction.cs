@@ -83,7 +83,10 @@ public class PlayerMovementPrediction : NetworkBehaviour
             Vector3.up
         );
 
-        // Read current local input.
+        // Remove movement already performed by the server.
+        m_VisualOffset -= rootDelta;
+
+        // Read local movement input.
         Vector2 input = m_Movement.MoveInput;
 
         Vector3 predictedDirection = new Vector3(
@@ -95,33 +98,34 @@ public class PlayerMovementPrediction : NetworkBehaviour
         if (predictedDirection.sqrMagnitude > 1f)
             predictedDirection.Normalize();
 
-        // Predict local movement immediately.
+        // Predict normal movement only.
         Vector3 predictedDelta =
             predictedDirection *
             m_Movement.LocalMoveSpeed *
             deltaTime;
 
-        // Add prediction and remove server-confirmed movement.
         m_VisualOffset += predictedDelta;
-        m_VisualOffset -= rootDelta;
 
-        // Prevent excessive visual separation.
-        m_VisualOffset = Vector3.ClampMagnitude(
-            m_VisualOffset,
-            m_MaxVisualLead
-        );
+        // Limit excessive visual lead.
+        if (m_VisualOffset.magnitude > m_MaxVisualLead)
+        {
+            Vector3 correctedOffset = Vector3.ClampMagnitude(
+                m_VisualOffset,
+                m_MaxVisualLead
+            );
 
-        // Gradually remove leftover offset when input stops.
-        // if (input.sqrMagnitude < 0.001f)
-        // {
-        //     m_VisualOffset = Vector3.MoveTowards(
-        //         m_VisualOffset,
-        //         Vector3.zero,
-        //         m_CorrectionSpeed * deltaTime
-        //     );
-        // }
+            m_VisualOffset = Vector3.MoveTowards(
+                m_VisualOffset,
+                correctedOffset,
+                m_CorrectionSpeed * deltaTime
+            );
+        }
 
-        // Convert world-space offset to local space.
+        ApplyVisualOffset();
+    }
+
+    private void ApplyVisualOffset()
+    {
         Vector3 localOffset =
             transform.InverseTransformVector(m_VisualOffset);
 

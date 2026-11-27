@@ -20,6 +20,9 @@ public class PlayerMovementConfig : ScriptableObject
     public float DashSpeed = 14f;
 
     [Min(0f)]
+    public float DashDistance = 5f;
+
+    [Min(0.05f)]
     public float DashDuration = 0.2f;
 
     [Min(1)]
@@ -30,6 +33,9 @@ public class PlayerMovementConfig : ScriptableObject
 
     [Min(0f)]
     public float DashAimDistance = 100f;
+
+    [Min(0f)]
+    public float PostDashFreezeDuration = 0.12f;
 
     [Header("Firing Movement")]
     [Range(0f, 1f)]

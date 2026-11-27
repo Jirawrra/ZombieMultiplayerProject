@@ -10,6 +10,7 @@ public class PlayerShooting : MonoBehaviour
     [SerializeField] private PlayerWeaponManager m_WeaponManager;
     [SerializeField] private NetworkPlayerMovement m_PlayerMovement;
     [SerializeField] private PlayerCombatNetwork m_CombatNetwork;
+    [SerializeField] private NetworkPlayerAnimation m_PlayerAnimation;
 
     [Header("Aiming")]
     [SerializeField] private LayerMask m_GroundMask;
@@ -47,6 +48,9 @@ public class PlayerShooting : MonoBehaviour
 
         if (m_PlayerInput == null)
             m_PlayerInput = GetComponent<PlayerInput>();
+
+        if (m_PlayerAnimation == null)
+            m_PlayerAnimation = GetComponentInChildren<NetworkPlayerAnimation>();
 
         CacheCameraReferences();
     }
@@ -169,17 +173,20 @@ public class PlayerShooting : MonoBehaviour
     #region Shot Effects
 
     public void PlayShotEffects(
-        Vector3 startPosition,
-        Vector3 endPosition,
-        Vector3 aimDirection,
-        Vector3 hitNormal,
-        bool hitTarget,
-        int weaponIndex,
-        float recoilDistance)
+     Vector3 startPosition,
+     Vector3 endPosition,
+     Vector3 aimDirection,
+     Vector3 hitNormal,
+     bool hitTarget,
+     int weaponIndex,
+     float recoilDistance)
     {
         WeaponData weaponData = m_WeaponManager != null
             ? m_WeaponManager.GetWeaponData(weaponIndex)
             : null;
+
+        // Play upper-body shooting animation.
+        m_PlayerAnimation?.PlayShootAnimation();
 
         SpawnMuzzleFlash(startPosition, aimDirection, weaponData);
         SpawnTracer(startPosition, endPosition);
@@ -208,7 +215,6 @@ public class PlayerShooting : MonoBehaviour
             );
         }
     }
-
     private void SpawnMuzzleFlash(
         Vector3 position,
         Vector3 aimDirection,
