@@ -47,7 +47,6 @@ GameObject:
   - component: {fileID: -5098916886882918098}
   - component: {fileID: 4641561906622684132}
   - component: {fileID: 8045510108056822873}
-  - component: {fileID: -234049356718777714}
   - component: {fileID: -2442048725921713634}
   - component: {fileID: 6343354999233586423}
   - component: {fileID: 6423906597763693237}
@@ -271,20 +270,6 @@ NavMeshAgent:
   m_BaseOffset: 1
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 2
---- !u!114 &-234049356718777714
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2992668185747459903}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c6b945a67bf6fe2428fd2d2809d1c93a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ZombieAI
-  ShowTopMostFoldoutHeaderGroup: 1
-  m_Config: {fileID: 11400000, guid: 674ecef0b1efda242bc9805e5d91aedf, type: 2}
 --- !u!114 &-2442048725921713634
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -439,6 +424,7 @@ MonoBehaviour:
   m_Animator: {fileID: 840013759829640301}
   m_Movement: {fileID: -1030937718176173467}
   m_AnimationDampTime: 0.1
+  m_TransitionDuration: 0.15
 --- !u!114 &6093224492863105672
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -455,8 +441,11 @@ MonoBehaviour:
   m_LabelHeight: 2.5
   m_ShowDetectionRadius: 1
   m_ShowAttackRadius: 1
+  m_ShowHearingRadius: 1
   m_ShowLastKnownPosition: 1
   m_ShowForwardDirection: 1
+  m_ShowVisionCone: 1
+  m_HearingColor: {r: 0, g: 1, b: 0, a: 1}
 --- !u!1001 &6357897166172867017
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
 
 public class ZombieSpawner : MonoBehaviour
 {
@@ -39,15 +40,16 @@ public class ZombieSpawner : MonoBehaviour
     [SerializeField] private float m_DirectorCheckInterval = 2f;
 
     private readonly List<ZombieBrain> m_Zombies =
-     new List<ZombieBrain>();
+        new List<ZombieBrain>();
 
     private int m_CurrentWave;
     private int m_AliveZombies;
 
     private bool m_HasStarted;
     private bool m_IsSpawning;
-    private LevelProgressionManager m_LevelProgression;
+    private bool m_IsSpawningReinforcements;
 
+    private LevelProgressionManager m_LevelProgression;
 
     private void Update()
     {
@@ -64,14 +66,12 @@ public class ZombieSpawner : MonoBehaviour
         if (!ValidateSetup())
             return;
 
-        // Find and cache the manager once.
         if (m_LevelProgression == null)
         {
             m_LevelProgression =
                 FindFirstObjectByType<LevelProgressionManager>();
         }
 
-        // Wait until the manager is network-spawned.
         if (m_LevelProgression == null ||
             !m_LevelProgression.IsSpawned)
             return;
@@ -83,9 +83,7 @@ public class ZombieSpawner : MonoBehaviour
         );
 
         StartCoroutine(WaveLoop());
-        //  StartCoroutine(HordeDirectorLoop());
     }
-
 
     private bool ValidateSetup()
     {
@@ -95,6 +93,7 @@ public class ZombieSpawner : MonoBehaviour
             Debug.LogError(
                 "ZombieSpawner: Add at least one zombie variant."
             );
+
             return false;
         }
 
@@ -113,6 +112,7 @@ public class ZombieSpawner : MonoBehaviour
                     $"ZombieSpawner: {variant.Prefab.name} " +
                     "is missing ZombieBrain on its root."
                 );
+
                 return false;
             }
 
@@ -125,6 +125,7 @@ public class ZombieSpawner : MonoBehaviour
                 "ZombieSpawner: At least one variant must have " +
                 "a prefab and a positive spawn weight."
             );
+
             return false;
         }
 
@@ -134,6 +135,7 @@ public class ZombieSpawner : MonoBehaviour
             Debug.LogError(
                 "ZombieSpawner: Assign spawn points."
             );
+
             return false;
         }
 
@@ -144,6 +146,7 @@ public class ZombieSpawner : MonoBehaviour
                 Debug.LogError(
                     "ZombieSpawner: A spawn point is missing."
                 );
+
                 return false;
             }
         }
@@ -155,6 +158,7 @@ public class ZombieSpawner : MonoBehaviour
             Debug.LogError(
                 "ZombieSpawner: Invalid wave settings."
             );
+
             return false;
         }
 
@@ -165,13 +169,19 @@ public class ZombieSpawner : MonoBehaviour
     {
         while (true)
         {
-            while (m_AliveZombies > 0 || m_IsSpawning)
+            while (m_AliveZombies > 0 ||
+                   m_IsSpawning ||
+                   m_IsSpawningReinforcements)
+            {
                 yield return null;
+            }
 
             if (m_CurrentWave > 0)
+            {
                 yield return new WaitForSeconds(
                     m_TimeBetweenWaves
                 );
+            }
 
             m_CurrentWave++;
 
@@ -215,26 +225,7 @@ public class ZombieSpawner : MonoBehaviour
                     spawnPoint.rotation
                 );
 
-                ZombieBrain zombieBrain =
-     zombieObject.GetComponent<ZombieBrain>();
-
-                // Only the server spawns networked zombies.
-                zombieObject.Spawn();
-
-                if (zombieBrain != null)
-                {
-                    m_Zombies.Add(zombieBrain);
-                    m_AliveZombies++;
-                }
-                else
-                {
-                    Debug.LogError(
-                        $"ZombieSpawner: {prefab.name} " +
-                        "has no ZombieBrain."
-                    );
-
-                    zombieObject.Despawn(true);
-                }
+                SpawnTrackedZombie(zombieObject);
 
                 spawnedCount++;
             }
@@ -245,16 +236,237 @@ public class ZombieSpawner : MonoBehaviour
         m_IsSpawning = false;
     }
 
+    // --------------------------------------------------
+    // BOSS REINFORCEMENTS
+    // --------------------------------------------------
+
+    public void SpawnReinforcements(
+        int count,
+        Vector3 center,
+        float minRadius,
+        float maxRadius)
+    {
+        NetworkManager networkManager = NetworkManager.Singleton;
+
+        if (networkManager == null ||
+            !networkManager.IsListening ||
+            !networkManager.IsServer)
+        {
+            return;
+        }
+
+        if (!m_HasStarted ||
+            m_LevelProgression == null ||
+            !m_LevelProgression.IsSpawned)
+        {
+            Debug.LogWarning(
+                "[ZombieSpawner] Cannot spawn reinforcements. " +
+                "Spawner is not initialized.",
+                this
+            );
+
+            return;
+        }
+
+        if (count <= 0 ||
+            minRadius < 0f ||
+            maxRadius < minRadius)
+        {
+            Debug.LogWarning(
+                "[ZombieSpawner] Invalid reinforcement settings.",
+                this
+            );
+
+            return;
+        }
+
+        if (m_IsSpawningReinforcements)
+        {
+            Debug.LogWarning(
+                "[ZombieSpawner] Reinforcements are already spawning.",
+                this
+            );
+
+            return;
+        }
+
+        StartCoroutine(
+            SpawnReinforcementsRoutine(
+                count,
+                center,
+                minRadius,
+                maxRadius
+            )
+        );
+    }
+
+
+    private IEnumerator SpawnReinforcementsRoutine(
+        int count,
+        Vector3 center,
+        float minRadius,
+        float maxRadius)
+    {
+        m_IsSpawningReinforcements = true;
+
+        int spawnedCount = 0;
+        int failedAttempts = 0;
+
+        int maxAttempts = count * 12;
+
+        while (spawnedCount < count &&
+               failedAttempts < maxAttempts)
+        {
+            int batchCount = Mathf.Min(
+                m_SpawnsPerFrame,
+                count - spawnedCount
+            );
+
+            for (int i = 0; i < batchCount; i++)
+            {
+                if (failedAttempts >= maxAttempts)
+                    break;
+
+                failedAttempts++;
+
+                NetworkObject prefab = GetRandomZombiePrefab();
+
+                if (prefab == null)
+                {
+                    Debug.LogWarning(
+                        "[ZombieSpawner] No eligible zombie variants " +
+                        "are available for reinforcements.",
+                        this
+                    );
+
+                    failedAttempts = maxAttempts;
+                    break;
+                }
+
+                if (!TryGetReinforcementPosition(
+                    center,
+                    minRadius,
+                    maxRadius,
+                    out Vector3 spawnPosition))
+                {
+                    continue;
+                }
+
+                Quaternion spawnRotation = Quaternion.Euler(
+                    0f,
+                    Random.Range(0f, 360f),
+                    0f
+                );
+
+                NetworkObject zombieObject = Instantiate(
+                    prefab,
+                    spawnPosition,
+                    spawnRotation
+                );
+
+                if (SpawnTrackedZombie(zombieObject))
+                {
+                    spawnedCount++;
+                }
+            }
+
+            if (spawnedCount < count &&
+                failedAttempts < maxAttempts)
+            {
+                yield return null;
+            }
+        }
+
+        m_IsSpawningReinforcements = false;
+
+        Debug.Log(
+            $"[ZombieSpawner] Spawned {spawnedCount}/{count} " +
+            "boss reinforcements."
+        );
+    }
+
+
+    private bool TryGetReinforcementPosition(
+        Vector3 center,
+        float minRadius,
+        float maxRadius,
+        out Vector3 spawnPosition)
+    {
+        const int MaxAttempts = 12;
+        const float SampleDistance = 3f;
+
+        for (int attempt = 0; attempt < MaxAttempts; attempt++)
+        {
+            Vector2 direction = Random.insideUnitCircle.normalized;
+
+            float radius = Random.Range(
+                minRadius,
+                maxRadius
+            );
+
+            Vector3 candidate = center + new Vector3(
+                direction.x * radius,
+                0f,
+                direction.y * radius
+            );
+
+            if (NavMesh.SamplePosition(
+                candidate,
+                out NavMeshHit hit,
+                SampleDistance,
+                NavMesh.AllAreas))
+            {
+                spawnPosition = hit.position;
+                return true;
+            }
+        }
+
+        spawnPosition = Vector3.zero;
+        return false;
+    }
+
+    // --------------------------------------------------
+    // SHARED SPAWNING
+    // --------------------------------------------------
+
+    private bool SpawnTrackedZombie(NetworkObject zombieObject)
+    {
+        if (zombieObject == null)
+            return false;
+
+        ZombieBrain zombieBrain =
+            zombieObject.GetComponent<ZombieBrain>();
+
+        if (zombieBrain == null)
+        {
+            Debug.LogError(
+                $"ZombieSpawner: {zombieObject.name} " +
+                "has no ZombieBrain.",
+                this
+            );
+
+            Destroy(zombieObject.gameObject);
+            return false;
+        }
+
+        // Only the server spawns networked zombies.
+        zombieObject.Spawn();
+
+        m_Zombies.Add(zombieBrain);
+        m_AliveZombies++;
+
+        return true;
+    }
+
     private NetworkObject GetRandomZombiePrefab()
     {
         int totalWeight = 0;
 
         foreach (ZombieVariant variant in m_ZombieVariants)
         {
-            if (variant == null || variant.Prefab == null)
-                continue;
-
-            if (variant.SpawnWeight <= 0)
+            if (variant == null ||
+                variant.Prefab == null ||
+                variant.SpawnWeight <= 0)
                 continue;
 
             if (m_LevelProgression.CurrentLevel <
@@ -271,10 +483,9 @@ public class ZombieSpawner : MonoBehaviour
 
         foreach (ZombieVariant variant in m_ZombieVariants)
         {
-            if (variant == null || variant.Prefab == null)
-                continue;
-
-            if (variant.SpawnWeight <= 0)
+            if (variant == null ||
+                variant.Prefab == null ||
+                variant.SpawnWeight <= 0)
                 continue;
 
             if (m_LevelProgression.CurrentLevel <
@@ -289,6 +500,18 @@ public class ZombieSpawner : MonoBehaviour
 
         return null;
     }
+
+    private Transform GetRandomSpawnPoint()
+    {
+        return m_SpawnPoints[
+            Random.Range(0, m_SpawnPoints.Length)
+        ];
+    }
+
+    // --------------------------------------------------
+    // HORDE DIRECTOR
+    // --------------------------------------------------
+
     private IEnumerator HordeDirectorLoop()
     {
         while (true)
@@ -297,7 +520,8 @@ public class ZombieSpawner : MonoBehaviour
                 m_DirectorCheckInterval
             );
 
-            if (m_AliveZombies <= 0) continue;
+            if (m_AliveZombies <= 0)
+                continue;
 
             int chasingCount = 0;
 
@@ -307,12 +531,14 @@ public class ZombieSpawner : MonoBehaviour
                     chasingCount++;
             }
 
-            if (chasingCount > 0) continue;
+            if (chasingCount > 0)
+                continue;
 
             ZombieWorldManager manager =
                 ZombieWorldManager.Instance;
 
-            if (manager == null) continue;
+            if (manager == null)
+                continue;
 
             int forcedCount = 0;
 
@@ -325,7 +551,8 @@ public class ZombieSpawner : MonoBehaviour
                     zombie.transform.position
                 );
 
-                if (target == null) continue;
+                if (target == null)
+                    continue;
 
                 zombie.ForceChase(target);
                 forcedCount++;
@@ -344,13 +571,9 @@ public class ZombieSpawner : MonoBehaviour
         }
     }
 
-    private Transform GetRandomSpawnPoint()
-    {
-        return m_SpawnPoints[
-            Random.Range(0, m_SpawnPoints.Length)
-        ];
-    }
-
+    // --------------------------------------------------
+    // ZOMBIE DEATH TRACKING
+    // --------------------------------------------------
 
     public void NotifyZombieDied(ZombieBrain zombieBrain)
     {
@@ -363,15 +586,16 @@ public class ZombieSpawner : MonoBehaviour
             Debug.LogWarning(
                 "[ZombieSpawner] Received a null zombie death notification."
             );
+
             return;
         }
 
-        // Remove returns false if this zombie was already removed.
         if (!m_Zombies.Remove(zombieBrain))
         {
             Debug.LogWarning(
                 $"[ZombieSpawner] Zombie was not tracked: {zombieBrain.name}"
             );
+
             return;
         }
 
@@ -388,11 +612,10 @@ public class ZombieSpawner : MonoBehaviour
             Debug.LogError(
                 "[ZombieSpawner] Level progression manager is unavailable."
             );
+
             return;
         }
 
         m_LevelProgression.RegisterZombieKill();
     }
-
-
 }

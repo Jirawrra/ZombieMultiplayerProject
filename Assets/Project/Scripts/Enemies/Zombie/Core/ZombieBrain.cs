@@ -100,32 +100,16 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
         m_NextGraphUpdateTime =
             Time.time + m_Config.AIUpdateInterval;
 
-        // Update player perception and debug its result.
+        // Update player perception.
         if (m_Perception != null)
         {
-            bool perceptionChanged = m_Perception.Tick();
-
-            Debug.Log(
-                $"[{name}] Perception Tick | " +
-                $"HasTarget: {m_Blackboard.HasTarget} | " +
-                $"Target: {(m_Blackboard.Target != null ? m_Blackboard.Target.name : "None")} | " +
-                $"Changed: {perceptionChanged}",
-                this
-            );
-
-
-        }
-        else
-        {
-            Debug.LogError(
-                $"{name}: ZombiePerception component is missing!",
-                this
-            );
+            m_Perception.Tick();
         }
 
         UpdateAttackRange();
 
         SyncTargetToGraph();
+
         // Execute the Behavior Graph.
         m_BehaviorAgent.Update();
     }
@@ -156,6 +140,16 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
             return false;
         }
 
+        if (m_Perception == null)
+        {
+            Debug.LogError(
+                $"{name}: ZombiePerception component is missing.",
+                this
+            );
+
+            return false;
+        }
+
         return true;
     }
 
@@ -179,7 +173,10 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
     {
         bool success = true;
 
-        success &= m_BehaviorAgent.SetVariableValue("Self", gameObject);
+        success &= m_BehaviorAgent.SetVariableValue(
+            "Self",
+            gameObject
+        );
 
         success &= m_BehaviorAgent.SetVariableValue(
             "Target",
@@ -232,6 +229,7 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
             "IsSearching",
             m_Blackboard.IsSearching
         );
+
         success &= m_BehaviorAgent.SetVariableValue(
             "IsInvestigating",
             m_Blackboard.IsInvestigating
@@ -240,44 +238,26 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
         return success;
     }
 
-    public void ForceChase(Transform target)
-    {
-        if (!IsServer ||
-            !m_IsInitialized ||
-            target == null ||
-            m_Blackboard == null)
-        {
-            return;
-        }
-
-        m_Blackboard.IsForcedChaser = true;
-        m_Blackboard.SetTarget(target);
-
-
-        SyncTargetToGraph();
-    }
-
-
     private void SyncTargetToGraph()
     {
-        bool targetSet = m_BehaviorAgent.SetVariableValue(
+        m_BehaviorAgent.SetVariableValue(
             "Target",
             m_Blackboard.Target != null
                 ? m_Blackboard.Target.gameObject
                 : null
         );
 
-        bool hasTargetSet = m_BehaviorAgent.SetVariableValue(
+        m_BehaviorAgent.SetVariableValue(
             "HasTarget",
             m_Blackboard.HasTarget
         );
 
-        bool positionSet = m_BehaviorAgent.SetVariableValue(
+        m_BehaviorAgent.SetVariableValue(
             "LastKnownPosition",
             m_Blackboard.LastKnownPosition
         );
 
-        bool chasingSet = m_BehaviorAgent.SetVariableValue(
+        m_BehaviorAgent.SetVariableValue(
             "IsChasing",
             m_Blackboard.IsChasing
         );
@@ -288,25 +268,10 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
         );
 
         m_BehaviorAgent.SetVariableValue(
-             "IsInvestigating",
-             m_Blackboard.IsInvestigating
-         );
-
-        Debug.Log(
-    $"[{name}] Graph Sync Results | " +
-    $"Target Assigned: {targetSet} | " +
-    $"HasTarget Assigned: {hasTargetSet} | " +
-    $"IsChasing Assigned: {chasingSet} | " +
-    $"C# Values: " +
-    $"HasTarget={m_Blackboard.HasTarget}, " +
-    $"IsChasing={m_Blackboard.IsChasing}, " +
-    $"IsInvestigating={m_Blackboard.IsInvestigating}, " +
-    $"IsSearching={m_Blackboard.IsSearching}",
-    this
-    );
+            "IsInvestigating",
+            m_Blackboard.IsInvestigating
+        );
     }
-
-
 
     private void UpdateAttackRange()
     {
@@ -314,7 +279,8 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
 
         bool isInRange = false;
 
-        if (target != null && target.gameObject.activeInHierarchy)
+        if (target != null &&
+            target.gameObject.activeInHierarchy)
         {
             float distance = Vector3.Distance(
                 transform.position,
@@ -332,6 +298,21 @@ public class ZombieBrain : NetworkBehaviour, IMovementLock
         );
     }
 
+    public void ForceChase(Transform target)
+    {
+        if (!IsServer ||
+            !m_IsInitialized ||
+            target == null ||
+            m_Blackboard == null)
+        {
+            return;
+        }
+
+        m_Blackboard.IsForcedChaser = true;
+        m_Blackboard.SetTarget(target);
+
+        SyncTargetToGraph();
+    }
 
     public void SetMovementLocked(bool isLocked)
     {
