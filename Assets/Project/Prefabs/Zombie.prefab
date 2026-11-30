@@ -172,7 +172,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 140878182
+  GlobalObjectIdHash: 3431497616
   InScenePlacedSourceGlobalObjectIdHash: 3431497616
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -298,7 +298,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 64e599f902fad5d49837e8beb7b6ea7f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DamageFlash
-  m_FlashColor: {r: 1, g: 1, b: 1, a: 1}
+  m_FlashColor: {r: 0.9716981, g: 0.5271004, b: 0.5271004, a: 1}
   m_FlashDuration: 0.1
   m_FlashIntensity: 1
 --- !u!114 &6423906597763693237

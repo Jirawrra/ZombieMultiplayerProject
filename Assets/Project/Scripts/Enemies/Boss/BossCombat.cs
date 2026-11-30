@@ -12,6 +12,8 @@ public class BossCombat : MonoBehaviour
     [SerializeField] private BossMovement m_Movement;
     [SerializeField] private Transform m_ProjectileSpawnPoint;
     [SerializeField] private BossAttackTelegraph m_Telegraph;
+    [SerializeField] private BossAnimation m_Animation;
+    [SerializeField] private BossChargeImpact m_ChargeImpact;
 
     [Header("Melee AOE")]
     [SerializeField, Min(0f)]
@@ -29,8 +31,11 @@ public class BossCombat : MonoBehaviour
     [SerializeField, Min(0f)]
     private float m_AttackCooldown = 6f;
 
-    [SerializeField, Min(0f)]
-    private float m_RecoveryDuration = 2f;
+    [Header("Melee Animation")]
+    [SerializeField, Min(0.5f)]
+    private float m_MeleeAnimationTimeout = 6f;
+
+    private bool m_HasPendingMelee;
 
     [Header("Throwable AOE")]
     [SerializeField]
@@ -42,11 +47,12 @@ public class BossCombat : MonoBehaviour
     [SerializeField, Min(0f)]
     private float m_ThrowCooldown = 8f;
 
-    [SerializeField, Min(0f)]
-    private float m_ThrowWindup = 0.5f;
+    [Header("Throw Animation")]
+    [SerializeField, Min(0.5f)]
+    private float m_ThrowAnimationTimeout = 6f;
 
-    [SerializeField, Min(0f)]
-    private float m_ThrowRecovery = 1f;
+    private Vector3 m_PendingThrowTarget;
+    private bool m_HasPendingThrow;
 
     [Header("Charge Attack")]
     [SerializeField, Min(0f)]
@@ -69,10 +75,6 @@ public class BossCombat : MonoBehaviour
 
     [SerializeField, Min(0f)]
     private float m_ChargeHitRadius = 1.5f;
-
-    [Header("Charge Impact")]
-    [SerializeField]
-    private BossChargeImpact m_ChargeImpact;
 
     [Header("Blocking")]
     [SerializeField, Range(0f, 1f)]
@@ -103,7 +105,6 @@ public class BossCombat : MonoBehaviour
     private bool m_IsServer;
     private bool m_IsBusy;
 
-    // Public read-only information.
     public float AttackTriggerRange => m_AttackTriggerRange;
     public float AttackAoeRadius => m_AoeRadius;
     public float ChargeTriggerRange => m_ChargeTriggerRange;
@@ -122,7 +123,6 @@ public class BossCombat : MonoBehaviour
     public bool CanUseCharge =>
         Time.time >= m_NextChargeTime;
 
-    // Charge debug information.
     public bool IsChargeWindup { get; private set; }
     public bool IsChargeRecovery { get; private set; }
 
@@ -138,10 +138,15 @@ public class BossCombat : MonoBehaviour
 
         if (m_Movement == null)
             m_Movement = GetComponent<BossMovement>();
+
         if (m_Telegraph == null)
             m_Telegraph = GetComponent<BossAttackTelegraph>();
+
         if (m_ChargeImpact == null)
             m_ChargeImpact = GetComponent<BossChargeImpact>();
+
+        if (m_Animation == null)
+            m_Animation = GetComponentInChildren<BossAnimation>();
     }
 
     public void InitializeServer(bool isServer)
@@ -173,10 +178,10 @@ public class BossCombat : MonoBehaviour
     {
         m_IsBusy = true;
         m_Blackboard.State = BossState.Attacking;
+        m_HasPendingMelee = true;
 
         Debug.Log("[BossCombat] Melee AOE warning!");
 
-        // Display the AOE indicator on all clients.
         if (m_Telegraph != null)
         {
             Vector3 indicatorPosition = transform.position +
@@ -193,21 +198,54 @@ public class BossCombat : MonoBehaviour
             );
         }
 
-        yield return new WaitForSeconds(m_WarningDuration);
+        m_Animation?.PlayMelee();
 
-        if (m_Blackboard.State == BossState.Dead)
+        float elapsed = 0f;
+
+        while (m_IsBusy &&
+               elapsed < m_MeleeAnimationTimeout)
         {
-            FinishAttack();
-            yield break;
+            if (m_Blackboard.State == BossState.Dead)
+            {
+                FinishAttack();
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            yield return null;
         }
+
+        if (m_IsBusy)
+        {
+            Debug.LogWarning(
+                "[BossCombat] Melee animation timed out. Using fallback."
+            );
+
+            if (m_HasPendingMelee)
+                ReleaseMeleeFromAnimation();
+
+            FinishAttack();
+        }
+    }
+
+    public void ReleaseMeleeFromAnimation()
+    {
+        if (!m_IsServer ||
+            !m_IsBusy ||
+            !m_HasPendingMelee ||
+            m_Blackboard == null ||
+            m_Blackboard.State == BossState.Dead)
+        {
+            return;
+        }
+
+        m_HasPendingMelee = false;
 
         DealMeleeDamage();
 
         m_Blackboard.State = BossState.Recovering;
 
-        yield return new WaitForSeconds(m_RecoveryDuration);
-
-        FinishAttack();
+        Debug.Log("[BossCombat] Melee impact released from animation!");
     }
 
     private void DealMeleeDamage()
@@ -282,15 +320,64 @@ public class BossCombat : MonoBehaviour
 
         Debug.Log("[BossCombat] Preparing explosive throw!");
 
-        yield return new WaitForSeconds(m_ThrowWindup);
+        m_PendingThrowTarget = targetPosition;
+        m_HasPendingThrow = true;
 
-        if (m_Blackboard.State == BossState.Dead)
+        m_Animation?.PlayThrow();
+
+        float elapsed = 0f;
+
+        while (m_IsBusy &&
+               elapsed < m_ThrowAnimationTimeout)
         {
-            FinishAttack();
-            yield break;
+            if (m_Blackboard.State == BossState.Dead)
+            {
+                FinishAttack();
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            yield return null;
         }
 
-        // Read the actual projectile configuration.
+        if (m_IsBusy)
+        {
+            Debug.LogWarning(
+                "[BossCombat] Throw animation timed out. Using fallback."
+            );
+
+            if (m_HasPendingThrow)
+                ReleaseThrowFromAnimation();
+
+            FinishAttack();
+        }
+    }
+
+    public void ReleaseThrowFromAnimation()
+    {
+        if (!m_IsServer ||
+            !m_IsBusy ||
+            !m_HasPendingThrow ||
+            m_Blackboard == null ||
+            m_Blackboard.State == BossState.Dead)
+        {
+            return;
+        }
+
+        if (m_ProjectilePrefab == null)
+        {
+            Debug.LogWarning(
+                "[BossCombat] Cannot release throw: Projectile prefab is missing."
+            );
+
+            m_HasPendingThrow = false;
+            return;
+        }
+
+        m_HasPendingThrow = false;
+
+        Vector3 targetPosition = m_PendingThrowTarget;
+
         BossProjectile projectileConfig =
             m_ProjectilePrefab.GetComponent<BossProjectile>();
 
@@ -300,11 +387,8 @@ public class BossCombat : MonoBehaviour
                 projectileConfig.FlightDuration +
                 projectileConfig.WarningDuration;
 
-            Vector3 indicatorPosition =
-                targetPosition + Vector3.up * 0.03f;
-
             m_Telegraph.ShowThrowCircleClientRpc(
-                indicatorPosition,
+                targetPosition + Vector3.up * 0.03f,
                 projectileConfig.ExplosionRadius,
                 indicatorDuration
             );
@@ -314,9 +398,7 @@ public class BossCombat : MonoBehaviour
 
         m_Blackboard.State = BossState.Recovering;
 
-        yield return new WaitForSeconds(m_ThrowRecovery);
-
-        FinishAttack();
+        Debug.Log("[BossCombat] Animation released projectile!");
     }
 
     private void SpawnProjectile(Vector3 targetPosition)
@@ -355,6 +437,34 @@ public class BossCombat : MonoBehaviour
     }
 
     // =========================================================
+    // ANIMATION COMPLETION
+    // =========================================================
+
+    public void FinishAttackFromAnimation()
+    {
+        if (!m_IsServer ||
+            !m_IsBusy ||
+            m_Blackboard == null ||
+            m_Blackboard.State == BossState.Dead)
+        {
+            return;
+        }
+
+        if (m_HasPendingMelee || m_HasPendingThrow)
+        {
+            Debug.LogWarning(
+                "[BossCombat] Animation finished before attack release event!"
+            );
+
+            return;
+        }
+
+        Debug.Log("[BossCombat] Attack animation finished!");
+
+        FinishAttack();
+    }
+
+    // =========================================================
     // CHARGE ATTACK
     // =========================================================
 
@@ -382,12 +492,10 @@ public class BossCombat : MonoBehaviour
         return true;
     }
 
-
     private IEnumerator ChargeRoutine()
     {
         m_IsBusy = true;
 
-        // PHASE 1: WINDUP
         IsChargeWindup = true;
         IsChargeRecovery = false;
 
@@ -395,7 +503,6 @@ public class BossCombat : MonoBehaviour
 
         Debug.Log("[BossCombat] Boss preparing to charge!");
 
-        // Show charge warning to all players.
         if (m_Telegraph != null)
         {
             Vector3 startPosition = transform.position;
@@ -419,7 +526,6 @@ public class BossCombat : MonoBehaviour
             yield break;
         }
 
-        // PHASE 2: CHARGE
         if (!m_Movement.StartCharge(ChargeTargetPosition))
         {
             FinishAttack();
@@ -434,7 +540,6 @@ public class BossCombat : MonoBehaviour
 
         m_DamagedTargets.Clear();
 
-        // Start zombie impact detection.
         if (m_ChargeImpact != null)
             m_ChargeImpact.BeginCharge();
 
@@ -446,10 +551,8 @@ public class BossCombat : MonoBehaviour
                 yield break;
             }
 
-            // Damage players.
             DealChargeDamage();
 
-            // Knock zombies away.
             if (m_ChargeImpact != null)
                 m_ChargeImpact.CheckForImpacts();
 
@@ -458,13 +561,11 @@ public class BossCombat : MonoBehaviour
             yield return null;
         }
 
-        // Stop zombie impact detection.
         if (m_ChargeImpact != null)
             m_ChargeImpact.EndCharge();
 
         m_Movement.EndCharge();
 
-        // PHASE 3: RECOVERY
         IsChargeRecovery = true;
         m_Blackboard.State = BossState.Recovering;
 
@@ -557,7 +658,10 @@ public class BossCombat : MonoBehaviour
         yield return new WaitForSeconds(m_BlockDuration);
 
         if (m_Blackboard.State == BossState.Dead)
+        {
+            FinishAttack();
             yield break;
+        }
 
         FinishAttack();
 
@@ -579,6 +683,9 @@ public class BossCombat : MonoBehaviour
         if (m_ChargeImpact != null)
             m_ChargeImpact.EndCharge();
 
+        m_HasPendingMelee = false;
+        m_HasPendingThrow = false;
+
         m_IsBusy = false;
         m_AttackRoutine = null;
 
@@ -599,6 +706,12 @@ public class BossCombat : MonoBehaviour
 
         if (m_Movement != null)
             m_Movement.EndCharge();
+
+        if (m_ChargeImpact != null)
+            m_ChargeImpact.EndCharge();
+
+        m_HasPendingMelee = false;
+        m_HasPendingThrow = false;
 
         IsChargeWindup = false;
         IsChargeRecovery = false;

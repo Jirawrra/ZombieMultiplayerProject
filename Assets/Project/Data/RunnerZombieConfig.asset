@@ -12,15 +12,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0930ee89217bfcf44b8b0683fbc6e7a3, type: 3}
   m_Name: RunnerZombieConfig
   m_EditorClassIdentifier: Assembly-CSharp::ZombieConfig
+  AttackDamage: 10
+  AttackRange: 1.5
+  AttackCooldown: 1.2
   MoveSpeed: 5
   DetectionRange: 15
   TargetCheckInterval: 0.35
+  FieldOfViewAngle: 120
+  VisionBlockerMask:
+    serializedVersion: 2
+    m_Bits: 1024
+  VisionOriginHeight: 1.5
+  HearingRange: 20
   WanderRadius: 10
   WanderPauseMin: 1
   WanderPauseMax: 4
   GroupRoamChance: 0.175
   LostPauseDuration: 1.5
   SearchDuration: 5
+  InvestigationRadius: 3
+  SearchRadius: 4
+  LostTargetGracePeriod: 1.5
   AIUpdateInterval: 0.15
   NearPathInterval: 0.25
   FarPathInterval: 0.8

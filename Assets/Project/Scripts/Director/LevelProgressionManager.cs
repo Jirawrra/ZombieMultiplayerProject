@@ -11,6 +11,10 @@ public class LevelProgressionManager : NetworkBehaviour
     [SerializeField, Min(0)]
     private int m_KillsAddedPerLevel = 10;
 
+    [Header("Boss Progression")]
+    private int m_BossesRequiredThisLevel;
+    private int m_BossesDefeatedThisLevel;
+
     private readonly NetworkVariable<int> m_CurrentLevel =
         new NetworkVariable<int>(
             1,
@@ -33,6 +37,22 @@ public class LevelProgressionManager : NetworkBehaviour
         m_StartingKillTarget +
         (CurrentLevel - 1) * m_KillsAddedPerLevel;
 
+    public int BossesRequiredThisLevel =>
+        m_BossesRequiredThisLevel;
+
+    public int BossesDefeatedThisLevel =>
+        m_BossesDefeatedThisLevel;
+
+    public bool AreBossesDefeated =>
+        m_BossesDefeatedThisLevel >=
+        m_BossesRequiredThisLevel;
+
+    public bool HasMetKillRequirement =>
+        KillsThisLevel >= KillTarget;
+
+    public bool CanAdvanceLevel =>
+        HasMetKillRequirement && AreBossesDefeated;
+
     public override void OnNetworkSpawn()
     {
         Debug.Log(
@@ -46,17 +66,24 @@ public class LevelProgressionManager : NetworkBehaviour
         m_CurrentLevel.Value = 1;
         m_KillsThisLevel.Value = 0;
 
+        m_BossesRequiredThisLevel = 0;
+        m_BossesDefeatedThisLevel = 0;
+
         Debug.Log("Level progression started. Level 1.");
     }
+
+    // --------------------------------------------------
+    // ZOMBIE KILLS
+    // --------------------------------------------------
 
     public void RegisterZombieKill()
     {
         if (!IsServer || !IsSpawned)
         {
             Debug.LogWarning(
-                "[LevelProgressionManager] Kill rejected. " +
-                $"IsServer: {IsServer}, IsSpawned: {IsSpawned}"
+                "[LevelProgressionManager] Zombie kill rejected."
             );
+
             return;
         }
 
@@ -64,11 +91,81 @@ public class LevelProgressionManager : NetworkBehaviour
 
         Debug.Log(
             $"[LevelProgressionManager] " +
-            $"Level {CurrentLevel}: {KillsThisLevel}/{KillTarget} kills"
+            $"Level {CurrentLevel}: " +
+            $"{KillsThisLevel}/{KillTarget} zombie kills."
         );
 
-        if (KillsThisLevel >= KillTarget)
-            AdvanceLevel();
+        TryAdvanceLevel();
+    }
+
+    // --------------------------------------------------
+    // BOSS REQUIREMENT
+    // --------------------------------------------------
+
+    public void SetBossKillRequirement(int bossCount)
+    {
+        if (!IsServer || !IsSpawned)
+            return;
+
+        m_BossesRequiredThisLevel = Mathf.Max(0, bossCount);
+        m_BossesDefeatedThisLevel = 0;
+
+        Debug.Log(
+            $"[LevelProgressionManager] Level {CurrentLevel}: " +
+            $"Boss requirement set to " +
+            $"{m_BossesRequiredThisLevel}."
+        );
+
+        TryAdvanceLevel();
+    }
+
+    public void RegisterBossKill()
+    {
+        if (!IsServer || !IsSpawned)
+        {
+            Debug.LogWarning(
+                "[LevelProgressionManager] Boss kill rejected."
+            );
+
+            return;
+        }
+
+        if (m_BossesDefeatedThisLevel >=
+            m_BossesRequiredThisLevel)
+        {
+            Debug.LogWarning(
+                "[LevelProgressionManager] No remaining boss " +
+                "kill requirement."
+            );
+
+            return;
+        }
+
+        m_BossesDefeatedThisLevel++;
+
+        Debug.Log(
+            $"[LevelProgressionManager] " +
+            $"Level {CurrentLevel}: " +
+            $"{m_BossesDefeatedThisLevel}/" +
+            $"{m_BossesRequiredThisLevel} bosses defeated."
+        );
+
+        TryAdvanceLevel();
+    }
+
+    // --------------------------------------------------
+    // LEVEL ADVANCEMENT
+    // --------------------------------------------------
+
+    private void TryAdvanceLevel()
+    {
+        if (!IsServer || !IsSpawned)
+            return;
+
+        if (!CanAdvanceLevel)
+            return;
+
+        AdvanceLevel();
     }
 
     private void AdvanceLevel()
@@ -76,9 +173,14 @@ public class LevelProgressionManager : NetworkBehaviour
         m_CurrentLevel.Value++;
         m_KillsThisLevel.Value = 0;
 
+        // The next level starts without a boss requirement.
+        // ZombieSpawner will configure it when its first wave starts.
+        m_BossesRequiredThisLevel = 0;
+        m_BossesDefeatedThisLevel = 0;
+
         Debug.Log(
             $"Advanced to Level {CurrentLevel}! " +
-            $"Next target: {KillTarget} kills."
+            $"Next target: {KillTarget} zombie kills."
         );
     }
 }

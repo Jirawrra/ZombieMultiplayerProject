@@ -18,12 +18,21 @@ MonoBehaviour:
   MoveSpeed: 4
   DetectionRange: 10
   TargetCheckInterval: 0.35
+  FieldOfViewAngle: 120
+  VisionBlockerMask:
+    serializedVersion: 2
+    m_Bits: 1024
+  VisionOriginHeight: 1.5
+  HearingRange: 20
   WanderRadius: 10
   WanderPauseMin: 1
   WanderPauseMax: 4
   GroupRoamChance: 0.175
   LostPauseDuration: 1.5
   SearchDuration: 5
+  InvestigationRadius: 3
+  SearchRadius: 4
+  LostTargetGracePeriod: 1.5
   AIUpdateInterval: 0.15
   NearPathInterval: 0.25
   FarPathInterval: 0.8
