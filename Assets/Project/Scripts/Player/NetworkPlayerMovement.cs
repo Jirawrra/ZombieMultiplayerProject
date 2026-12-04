@@ -4,6 +4,7 @@ using UnityEngine;
 
 [RequireComponent(typeof(PlayerInput))]
 [RequireComponent(typeof(PlayerMovementMotor))]
+[RequireComponent(typeof(PlayerHealth))]
 public class NetworkPlayerMovement : NetworkBehaviour
 {
     [Header("References")]
@@ -20,16 +21,14 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
     private PlayerInput m_PlayerInput;
     private PlayerMovementMotor m_MovementMotor;
+    private PlayerHealth m_PlayerHealth;
 
-    // Server-side input state.
     private Vector2 m_ServerMoveInput;
     private bool m_ServerSprintHeld;
 
-    // Server-side movement state.
     private float m_FiringTimer;
     private float m_FiringSpeedMultiplier = 1f;
 
-    // Server-side dash state.
     private Vector3 m_ServerDashDirection;
     private float m_ServerDashTimer;
     private float m_PostDashFreezeTimer;
@@ -37,8 +36,13 @@ public class NetworkPlayerMovement : NetworkBehaviour
     private int m_ServerDashCharges;
     private float m_NextDashRechargeTime;
 
+    private bool IsPlayerDead =>
+        m_PlayerHealth != null && m_PlayerHealth.IsDead;
+
     public Vector2 MoveInput =>
-        IsOwner ? m_PlayerInput.MoveInput : m_ServerMoveInput;
+        IsPlayerDead
+            ? Vector2.zero
+            : IsOwner ? m_PlayerInput.MoveInput : m_ServerMoveInput;
 
     public float BaseMoveSpeed =>
         m_Config != null ? m_Config.MoveSpeed : 1f;
@@ -47,8 +51,12 @@ public class NetworkPlayerMovement : NetworkBehaviour
     {
         get
         {
-            if (m_Config == null || m_PlayerInput == null)
+            if (IsPlayerDead ||
+                m_Config == null ||
+                m_PlayerInput == null)
+            {
                 return 0f;
+            }
 
             float speed = m_Config.MoveSpeed;
 
@@ -63,7 +71,7 @@ public class NetworkPlayerMovement : NetworkBehaviour
     {
         get
         {
-            if (m_Config == null)
+            if (IsPlayerDead || m_Config == null)
                 return 1f;
 
             float multiplier = m_ServerSprintHeld
@@ -77,12 +85,11 @@ public class NetworkPlayerMovement : NetworkBehaviour
         }
     }
 
-    #region Unity Lifecycle
-
     private void Awake()
     {
         m_PlayerInput = GetComponent<PlayerInput>();
         m_MovementMotor = GetComponent<PlayerMovementMotor>();
+        m_PlayerHealth = GetComponent<PlayerHealth>();
 
         if (m_Prediction == null)
             m_Prediction = GetComponent<PlayerMovementPrediction>();
@@ -92,17 +99,38 @@ public class NetworkPlayerMovement : NetworkBehaviour
     {
         m_NextInputSendTime = 0f;
 
+        ClearServerMovementState();
+
         if (IsServer && m_Config != null)
         {
             m_ServerDashCharges = m_Config.MaxDashCharges;
             m_NextDashRechargeTime = 0f;
         }
+
+        m_PlayerHealth.DeathStateChanged += OnDeathStateChanged;
+
+        if (IsPlayerDead && IsServer)
+            StopServerMovement();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (m_PlayerHealth != null)
+            m_PlayerHealth.DeathStateChanged -= OnDeathStateChanged;
     }
 
     private void Update()
     {
         if (!IsSpawned || m_Config == null)
             return;
+
+        if (IsPlayerDead)
+        {
+            if (IsServer)
+                StopServerMovement();
+
+            return;
+        }
 
         if (IsOwner && Time.time >= m_NextInputSendTime)
         {
@@ -122,7 +150,11 @@ public class NetworkPlayerMovement : NetworkBehaviour
         }
     }
 
-    #endregion
+    private void OnDeathStateChanged(bool isDead)
+    {
+        if (isDead && IsServer)
+            StopServerMovement();
+    }
 
     #region Input
 
@@ -131,6 +163,13 @@ public class NetworkPlayerMovement : NetworkBehaviour
         Vector2 moveInput,
         bool sprintHeld)
     {
+        if (!IsServer || IsPlayerDead)
+        {
+            m_ServerMoveInput = Vector2.zero;
+            m_ServerSprintHeld = false;
+            return;
+        }
+
         m_ServerMoveInput = Vector2.ClampMagnitude(
             moveInput,
             1f
@@ -145,7 +184,12 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
     private void SimulateMovement()
     {
-        // Active dash movement.
+        if (IsPlayerDead)
+        {
+            StopServerMovement();
+            return;
+        }
+
         if (m_ServerDashTimer > 0f)
         {
             float dashSpeed =
@@ -162,7 +206,6 @@ public class NetworkPlayerMovement : NetworkBehaviour
             if (m_ServerDashTimer <= 0f)
             {
                 m_ServerDashTimer = 0f;
-
                 m_PostDashFreezeTimer =
                     m_Config.PostDashFreezeDuration;
             }
@@ -170,7 +213,6 @@ public class NetworkPlayerMovement : NetworkBehaviour
             return;
         }
 
-        // Brief recovery after dash.
         if (m_PostDashFreezeTimer > 0f)
         {
             m_MovementMotor.MoveWorldDirection(
@@ -206,14 +248,40 @@ public class NetworkPlayerMovement : NetworkBehaviour
         );
     }
 
+    private void StopServerMovement()
+    {
+        ClearServerMovementState();
+
+        if (m_MovementMotor != null)
+            m_MovementMotor.StopMovement();
+    }
+
+    private void ClearServerMovementState()
+    {
+        m_ServerMoveInput = Vector2.zero;
+        m_ServerSprintHeld = false;
+
+        m_ServerDashDirection = Vector3.zero;
+        m_ServerDashTimer = 0f;
+        m_PostDashFreezeTimer = 0f;
+
+        m_FiringTimer = 0f;
+        m_FiringSpeedMultiplier = 1f;
+    }
+
     #endregion
 
     #region Dash
 
     public void RequestDash(Vector3 aimDirection)
     {
-        if (!IsOwner || !IsSpawned || m_Config == null)
+        if (!IsOwner ||
+            !IsSpawned ||
+            m_Config == null ||
+            IsPlayerDead)
+        {
             return;
+        }
 
         aimDirection.y = 0f;
 
@@ -226,17 +294,17 @@ public class NetworkPlayerMovement : NetworkBehaviour
     [Rpc(SendTo.Server)]
     private void RequestDashRpc(Vector3 aimDirection)
     {
-        if (!IsServer || m_Config == null)
+        if (!IsServer || m_Config == null || IsPlayerDead)
             return;
 
-        // Check available charges.
         if (m_ServerDashCharges <= 0)
             return;
 
-        // Prevent overlapping dashes and recovery.
         if (m_ServerDashTimer > 0f ||
             m_PostDashFreezeTimer > 0f)
+        {
             return;
+        }
 
         aimDirection.y = 0f;
 
@@ -248,33 +316,30 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
         m_ServerDashCharges--;
 
-        // Start recharge when leaving full charges.
         if (wasAtFullCharges)
         {
             m_NextDashRechargeTime =
                 Time.time + m_Config.DashRechargeTime;
         }
 
-        // Start server-authoritative dash.
         m_ServerDashDirection = aimDirection.normalized;
         m_ServerDashTimer = m_Config.DashDuration;
 
-        // Clear firing movement penalties.
         m_FiringTimer = 0f;
         m_FiringSpeedMultiplier = 1f;
     }
 
     private void RechargeDashCharges()
     {
-        if (m_ServerDashCharges >= m_Config.MaxDashCharges)
+        if (IsPlayerDead ||
+            m_ServerDashCharges >= m_Config.MaxDashCharges ||
+            Time.time < m_NextDashRechargeTime)
+        {
             return;
-
-        if (Time.time < m_NextDashRechargeTime)
-            return;
+        }
 
         m_ServerDashCharges++;
 
-        // Continue recharging until all charges are restored.
         if (m_ServerDashCharges < m_Config.MaxDashCharges)
         {
             m_NextDashRechargeTime =
@@ -294,13 +359,10 @@ public class NetworkPlayerMovement : NetworkBehaviour
         float duration,
         float speedMultiplier)
     {
-        if (!IsOwner || !IsSpawned)
+        if (!IsOwner || !IsSpawned || IsPlayerDead)
             return;
 
-        ApplyFiringResponseRpc(
-            duration,
-            speedMultiplier
-        );
+        ApplyFiringResponseRpc(duration, speedMultiplier);
     }
 
     [Rpc(SendTo.Server)]
@@ -308,8 +370,13 @@ public class NetworkPlayerMovement : NetworkBehaviour
         float duration,
         float speedMultiplier)
     {
-        if (duration <= 0f || m_ServerDashTimer > 0f)
+        if (!IsServer ||
+            IsPlayerDead ||
+            duration <= 0f ||
+            m_ServerDashTimer > 0f)
+        {
             return;
+        }
 
         m_FiringTimer = Mathf.Max(
             m_FiringTimer,

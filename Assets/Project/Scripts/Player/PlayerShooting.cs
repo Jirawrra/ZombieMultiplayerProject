@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(NetworkObject))]
+[RequireComponent(typeof(PlayerHealth))]
 public class PlayerShooting : MonoBehaviour
 {
     [Header("References")]
@@ -23,16 +24,16 @@ public class PlayerShooting : MonoBehaviour
     [SerializeField] private PlayerInput m_PlayerInput;
 
     private NetworkObject m_NetworkObject;
+    private PlayerHealth m_PlayerHealth;
     private PlayerCameraFollow m_CameraFollow;
     private Camera m_MainCamera;
 
     private float m_NextLocalFireTime;
 
-    #region Unity Lifecycle
-
     private void Awake()
     {
         m_NetworkObject = GetComponent<NetworkObject>();
+        m_PlayerHealth = GetComponent<PlayerHealth>();
 
         if (m_WeaponManager == null)
             m_WeaponManager = GetComponent<PlayerWeaponManager>();
@@ -57,8 +58,14 @@ public class PlayerShooting : MonoBehaviour
 
     private void Update()
     {
-        if (!m_NetworkObject.IsSpawned || !m_NetworkObject.IsOwner)
+        if (m_NetworkObject == null ||
+            !m_NetworkObject.IsSpawned ||
+            !m_NetworkObject.IsOwner ||
+            m_PlayerHealth == null ||
+            m_PlayerHealth.IsDead)
+        {
             return;
+        }
 
         if (Mouse.current == null || m_WeaponManager == null)
             return;
@@ -75,8 +82,6 @@ public class PlayerShooting : MonoBehaviour
             TryShoot();
     }
 
-    #endregion
-
     #region Aiming
 
     private void CacheCameraReferences()
@@ -90,12 +95,14 @@ public class PlayerShooting : MonoBehaviour
 
     private void UpdateAim()
     {
+        if (m_PlayerHealth.IsDead)
+            return;
+
         Vector3 aimDirection = GetAimDirection();
 
         if (aimDirection.sqrMagnitude < 0.001f)
             return;
 
-        // Immediate local visual rotation.
         if (m_AimVisual != null)
         {
             m_AimVisual.rotation =
@@ -105,7 +112,6 @@ public class PlayerShooting : MonoBehaviour
         if (m_PlayerInput != null && m_PlayerInput.DashPressed)
             TryDash();
 
-        // Server-authoritative aim synchronization.
         m_CombatNetwork?.SendAimDirection(aimDirection);
     }
 
@@ -142,6 +148,9 @@ public class PlayerShooting : MonoBehaviour
 
     private void TryShoot()
     {
+        if (m_PlayerHealth == null || m_PlayerHealth.IsDead)
+            return;
+
         WeaponData weaponData = m_WeaponManager.EquippedWeaponData;
 
         if (weaponData == null || weaponData.FireRate <= 0f)
@@ -158,13 +167,11 @@ public class PlayerShooting : MonoBehaviour
         m_NextLocalFireTime =
             Time.time + weaponData.FireRate;
 
-        // Apply local firing movement response request.
         m_PlayerMovement?.ApplyFiringMovementResponse(
             weaponData.FireMovementLockDuration,
             weaponData.FireMovementSpeedMultiplier
         );
 
-        // Send shooting request to the network component.
         m_CombatNetwork?.RequestShoot(aimDirection);
     }
 
@@ -173,19 +180,21 @@ public class PlayerShooting : MonoBehaviour
     #region Shot Effects
 
     public void PlayShotEffects(
-     Vector3 startPosition,
-     Vector3 endPosition,
-     Vector3 aimDirection,
-     Vector3 hitNormal,
-     bool hitTarget,
-     int weaponIndex,
-     float recoilDistance)
+        Vector3 startPosition,
+        Vector3 endPosition,
+        Vector3 aimDirection,
+        Vector3 hitNormal,
+        bool hitTarget,
+        int weaponIndex,
+        float recoilDistance)
     {
+        if (m_PlayerHealth != null && m_PlayerHealth.IsDead)
+            return;
+
         WeaponData weaponData = m_WeaponManager != null
             ? m_WeaponManager.GetWeaponData(weaponIndex)
             : null;
 
-        // Play upper-body shooting animation.
         m_PlayerAnimation?.PlayShootAnimation();
 
         SpawnMuzzleFlash(startPosition, aimDirection, weaponData);
@@ -215,6 +224,7 @@ public class PlayerShooting : MonoBehaviour
             );
         }
     }
+
     private void SpawnMuzzleFlash(
         Vector3 position,
         Vector3 aimDirection,
@@ -299,6 +309,9 @@ public class PlayerShooting : MonoBehaviour
 
     private void TryDash()
     {
+        if (m_PlayerHealth == null || m_PlayerHealth.IsDead)
+            return;
+
         Vector3 aimDirection = GetAimDirection();
 
         if (aimDirection.sqrMagnitude < 0.001f)

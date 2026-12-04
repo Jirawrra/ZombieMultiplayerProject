@@ -20,6 +20,7 @@ public class SessionManager : MonoBehaviour
     [Header("Room Code Texts")]
     [SerializeField] private TMP_Text m_MenuRoomCodeText;
     [SerializeField] private TMP_Text m_HudRoomCodeText;
+
     [Header("Menu Animation")]
     [SerializeField] private RectTransform m_MenuPanel;
     [SerializeField] private float m_MenuSlideDuration = 0.35f;
@@ -62,17 +63,6 @@ public class SessionManager : MonoBehaviour
         {
             Debug.LogException(exception);
             SetStatus("Online initialization failed. Check the Console.");
-        }
-    }
-
-    private void Update()
-    {
-        if (m_Session == null || Keyboard.current == null)
-            return;
-
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            SetMenuVisible(m_IsMenuHidden);
         }
     }
 
@@ -160,23 +150,82 @@ public class SessionManager : MonoBehaviour
         }
     }
 
+    // --------------------------------------------------
+    // RETURN TO LOBBY
+    // --------------------------------------------------
+
+    public async void ReturnToLobby()
+    {
+        if (m_IsConnecting)
+            return;
+
+        m_IsConnecting = true;
+        SetButtonsInteractable(false);
+        SetStatus("Leaving match...");
+
+        try
+        {
+            if (m_Session != null)
+            {
+                await m_Session.LeaveAsync();
+            }
+
+            Debug.Log("[SessionManager] Successfully left the session.");
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            SetStatus("There was a problem leaving the session.");
+        }
+        finally
+        {
+            m_Session = null;
+
+            ClearRoomCode();
+
+            SetMenuVisible(true);
+
+            m_IsConnecting = false;
+            SetButtonsInteractable(m_IsReady);
+
+            if (m_IsReady)
+                SetStatus("You have returned to the lobby.");
+        }
+    }
+
     private void ShowRoomCode(string code)
     {
-        string displayText = code;
-        string outsideDisplayText = "Room Code: " + code;
-
         if (m_MenuRoomCodeText != null)
         {
-            m_MenuRoomCodeText.text = displayText;
+            m_MenuRoomCodeText.text = code;
             m_MenuRoomCodeText.gameObject.SetActive(true);
         }
 
         if (m_HudRoomCodeText != null)
         {
-            m_HudRoomCodeText.text = outsideDisplayText;
+            m_HudRoomCodeText.text = "Room Code: " + code;
             m_HudRoomCodeText.gameObject.SetActive(true);
         }
     }
+
+    private void ClearRoomCode()
+    {
+        if (m_MenuRoomCodeText != null)
+        {
+            m_MenuRoomCodeText.text = string.Empty;
+            m_MenuRoomCodeText.gameObject.SetActive(false);
+        }
+
+        if (m_HudRoomCodeText != null)
+        {
+            m_HudRoomCodeText.text = string.Empty;
+            m_HudRoomCodeText.gameObject.SetActive(false);
+        }
+
+        if (m_JoinCodeInput != null)
+            m_JoinCodeInput.text = string.Empty;
+    }
+
     private void SetMenuVisible(bool visible)
     {
         if (m_MenuPanel == null)
@@ -233,7 +282,8 @@ public class SessionManager : MonoBehaviour
             ? canvas.rootCanvas.GetComponent<RectTransform>().rect.width
             : Screen.width;
 
-        float slideDistance = canvasWidth + m_MenuPanel.rect.width + 50f;
+        float slideDistance =
+            canvasWidth + m_MenuPanel.rect.width + 50f;
 
         m_HiddenPosition =
             m_ShownPosition + Vector2.right * slideDistance;

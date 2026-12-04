@@ -49,8 +49,9 @@ public class ZombieSpawner : MonoBehaviour
     [Header("Spawn Points")]
     [SerializeField] private Transform[] m_SpawnPoints;
 
-    [Header("Performance")]
-    [SerializeField] private int m_SpawnsPerFrame = 5;
+    [Header("Spawn Performance")]
+    [SerializeField, Min(0.01f)]
+    private float m_SpawnInterval = 0.15f;
 
     [Header("Horde Director")]
     [SerializeField] private int m_ForcedChasersPerRescue = 5;
@@ -231,10 +232,10 @@ public class ZombieSpawner : MonoBehaviour
 
         if (m_StartingWaveSize < 1 ||
             m_ZombiesAddedPerWave < 0 ||
-            m_SpawnsPerFrame < 1)
+            m_SpawnInterval < 0.01f)
         {
             Debug.LogError(
-                "ZombieSpawner: Invalid wave settings."
+                "ZombieSpawner: Invalid wave or spawn settings."
             );
 
             return false;
@@ -269,6 +270,7 @@ public class ZombieSpawner : MonoBehaviour
             }
 
             m_CurrentWave++;
+            m_LevelProgression.SetCurrentWave(m_CurrentWave);
 
             int waveSize = m_StartingWaveSize +
                 (m_CurrentWave - 1) * m_ZombiesAddedPerWave;
@@ -281,6 +283,10 @@ public class ZombieSpawner : MonoBehaviour
             yield return StartCoroutine(SpawnWave(waveSize));
         }
     }
+
+    // --------------------------------------------------
+    // GRADUAL WAVE SPAWNING
+    // --------------------------------------------------
 
     private IEnumerator SpawnWave(int count)
     {
@@ -315,6 +321,14 @@ public class ZombieSpawner : MonoBehaviour
                             $"{bossEntry.SpawnCount}."
                         );
                     }
+
+                    // Wait before spawning the next boss.
+                    if (i < bossEntry.SpawnCount - 1)
+                    {
+                        yield return new WaitForSeconds(
+                            m_SpawnInterval
+                        );
+                    }
                 }
             }
 
@@ -329,48 +343,61 @@ public class ZombieSpawner : MonoBehaviour
             );
         }
 
-        // Spawn regular zombies alongside the bosses.
+        // Spawn regular zombies one at a time.
         int spawnedCount = 0;
 
         while (spawnedCount < count)
         {
-            int batchCount = Mathf.Min(
-                m_SpawnsPerFrame,
-                count - spawnedCount
-            );
+            NetworkObject prefab = GetRandomZombiePrefab();
 
-            for (int i = 0; i < batchCount; i++)
+            if (prefab == null)
             {
-                NetworkObject prefab = GetRandomZombiePrefab();
-
-                if (prefab == null)
-                {
-                    Debug.LogError(
-                        "[ZombieSpawner] No eligible zombie prefab " +
-                        "for the current level. Check your UnlockLevel settings.",
-                        this
-                    );
-
-                    m_IsSpawning = false;
-                    yield break;
-                }
-
-                Transform spawnPoint = GetRandomSpawnPoint();
-
-                NetworkObject zombieObject = Instantiate(
-                    prefab,
-                    spawnPoint.position,
-                    spawnPoint.rotation
+                Debug.LogError(
+                    "[ZombieSpawner] No eligible zombie prefab " +
+                    "for the current level. Check your UnlockLevel settings.",
+                    this
                 );
 
-                if (SpawnTrackedZombie(zombieObject))
-                    spawnedCount++;
+                m_IsSpawning = false;
+                yield break;
             }
 
-            yield return null;
+            Transform spawnPoint = GetRandomSpawnPoint();
+
+            NetworkObject zombieObject = Instantiate(
+                prefab,
+                spawnPoint.position,
+                spawnPoint.rotation
+            );
+
+            if (SpawnTrackedZombie(zombieObject))
+            {
+                spawnedCount++;
+
+                if (spawnedCount % 10 == 0 ||
+                    spawnedCount == count)
+                {
+                    Debug.Log(
+                        $"[ZombieSpawner] Wave {m_CurrentWave}: " +
+                        $"Spawned {spawnedCount}/{count} zombies."
+                    );
+                }
+            }
+
+            // Wait before spawning the next zombie.
+            if (spawnedCount < count)
+            {
+                yield return new WaitForSeconds(
+                    m_SpawnInterval
+                );
+            }
         }
 
         m_IsSpawning = false;
+
+        Debug.Log(
+            $"[ZombieSpawner] Wave {m_CurrentWave} finished spawning."
+        );
     }
 
     private BossSpawnEntry GetBossSpawnEntryForLevel(int level)
@@ -516,41 +543,27 @@ public class ZombieSpawner : MonoBehaviour
         while (spawnedCount < count &&
                failedAttempts < maxAttempts)
         {
-            int batchCount = Mathf.Min(
-                m_SpawnsPerFrame,
-                count - spawnedCount
-            );
+            failedAttempts++;
 
-            for (int i = 0; i < batchCount; i++)
+            NetworkObject prefab = GetRandomZombiePrefab();
+
+            if (prefab == null)
             {
-                if (failedAttempts >= maxAttempts)
-                    break;
+                Debug.LogWarning(
+                    "[ZombieSpawner] No eligible zombie variants " +
+                    "are available for reinforcements.",
+                    this
+                );
 
-                failedAttempts++;
+                break;
+            }
 
-                NetworkObject prefab = GetRandomZombiePrefab();
-
-                if (prefab == null)
-                {
-                    Debug.LogWarning(
-                        "[ZombieSpawner] No eligible zombie variants " +
-                        "are available for reinforcements.",
-                        this
-                    );
-
-                    failedAttempts = maxAttempts;
-                    break;
-                }
-
-                if (!TryGetReinforcementPosition(
-                    center,
-                    minRadius,
-                    maxRadius,
-                    out Vector3 spawnPosition))
-                {
-                    continue;
-                }
-
+            if (TryGetReinforcementPosition(
+                center,
+                minRadius,
+                maxRadius,
+                out Vector3 spawnPosition))
+            {
                 Quaternion spawnRotation = Quaternion.Euler(
                     0f,
                     Random.Range(0f, 360f),
@@ -564,13 +577,23 @@ public class ZombieSpawner : MonoBehaviour
                 );
 
                 if (SpawnTrackedZombie(zombieObject))
+                {
                     spawnedCount++;
+
+                    Debug.Log(
+                        $"[ZombieSpawner] Reinforcements: " +
+                        $"{spawnedCount}/{count} spawned."
+                    );
+                }
             }
 
+            // Wait before attempting the next reinforcement.
             if (spawnedCount < count &&
                 failedAttempts < maxAttempts)
             {
-                yield return null;
+                yield return new WaitForSeconds(
+                    m_SpawnInterval
+                );
             }
         }
 

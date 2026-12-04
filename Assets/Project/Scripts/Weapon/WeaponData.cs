@@ -13,6 +13,10 @@ public class WeaponData : ScriptableObject
     public float FireRate = 0.25f;
     public float ShootRange = 20f;
 
+    [Header("UI")]
+    [SerializeField] private Sprite m_WeaponIcon;
+    public Sprite WeaponIcon => m_WeaponIcon;
+
     [Header("Ammo")]
     public int MaxAmmo = 90;
     public int StartingAmmo = 30;
@@ -42,6 +46,8 @@ public class WeaponData : ScriptableObject
     [SerializeField, Min(0f)] private float m_CameraShakeAmplitude = 0.02f;
     [SerializeField, Min(0f)] private float m_CameraShakeDuration = 0.08f;
     [SerializeField, Min(0f)] private float m_CameraShakeFrequency = 30f;
+
+
 
     public float CameraShakeAmplitude => m_CameraShakeAmplitude;
     public float CameraShakeDuration => m_CameraShakeDuration;

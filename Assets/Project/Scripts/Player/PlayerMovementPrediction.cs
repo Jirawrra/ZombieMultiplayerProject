@@ -3,6 +3,7 @@ using Unity.Netcode;
 using UnityEngine;
 
 [RequireComponent(typeof(NetworkPlayerMovement))]
+[RequireComponent(typeof(PlayerHealth))]
 public class PlayerMovementPrediction : NetworkBehaviour
 {
     [Header("References")]
@@ -16,6 +17,8 @@ public class PlayerMovementPrediction : NetworkBehaviour
     [SerializeField, Min(0f)]
     private float m_CorrectionSpeed = 5f;
 
+    private PlayerHealth m_PlayerHealth;
+
     private Vector3 m_InitialLocalPosition;
     private Vector3 m_PreviousRootPosition;
     private Vector3 m_VisualOffset;
@@ -24,6 +27,8 @@ public class PlayerMovementPrediction : NetworkBehaviour
     {
         if (m_Movement == null)
             m_Movement = GetComponent<NetworkPlayerMovement>();
+
+        m_PlayerHealth = GetComponent<PlayerHealth>();
 
         if (m_VisualRoot == null)
             m_VisualRoot = transform.Find("VisualRoot");
@@ -47,9 +52,15 @@ public class PlayerMovementPrediction : NetworkBehaviour
             return;
 
         m_PreviousRootPosition = transform.position;
-        m_VisualOffset = Vector3.zero;
+        ResetPrediction();
 
-        m_InitialLocalPosition = m_VisualRoot.localPosition;
+        if (m_PlayerHealth != null)
+        {
+            m_PlayerHealth.DeathStateChanged += OnDeathStateChanged;
+
+            if (m_PlayerHealth.IsDead)
+                ResetPrediction();
+        }
     }
 
     private void LateUpdate()
@@ -57,8 +68,19 @@ public class PlayerMovementPrediction : NetworkBehaviour
         if (!IsSpawned || !IsOwner)
             return;
 
-        if (m_VisualRoot == null || m_Movement == null)
+        if (m_VisualRoot == null ||
+            m_Movement == null ||
+            m_PlayerHealth == null)
+        {
             return;
+        }
+
+        if (m_PlayerHealth.IsDead)
+        {
+            ResetPrediction();
+            m_PreviousRootPosition = transform.position;
+            return;
+        }
 
         UpdateVisualPrediction();
     }
@@ -70,7 +92,6 @@ public class PlayerMovementPrediction : NetworkBehaviour
         if (deltaTime <= 0f)
             return;
 
-        // Measure server-authoritative root movement.
         Vector3 rootPosition = transform.position;
 
         Vector3 rootDelta =
@@ -83,10 +104,8 @@ public class PlayerMovementPrediction : NetworkBehaviour
             Vector3.up
         );
 
-        // Remove movement already performed by the server.
         m_VisualOffset -= rootDelta;
 
-        // Read local movement input.
         Vector2 input = m_Movement.MoveInput;
 
         Vector3 predictedDirection = new Vector3(
@@ -98,7 +117,6 @@ public class PlayerMovementPrediction : NetworkBehaviour
         if (predictedDirection.sqrMagnitude > 1f)
             predictedDirection.Normalize();
 
-        // Predict normal movement only.
         Vector3 predictedDelta =
             predictedDirection *
             m_Movement.LocalMoveSpeed *
@@ -106,7 +124,6 @@ public class PlayerMovementPrediction : NetworkBehaviour
 
         m_VisualOffset += predictedDelta;
 
-        // Limit excessive visual lead.
         if (m_VisualOffset.magnitude > m_MaxVisualLead)
         {
             Vector3 correctedOffset = Vector3.ClampMagnitude(
@@ -124,6 +141,20 @@ public class PlayerMovementPrediction : NetworkBehaviour
         ApplyVisualOffset();
     }
 
+    private void OnDeathStateChanged(bool isDead)
+    {
+        ResetPrediction();
+        m_PreviousRootPosition = transform.position;
+    }
+
+    private void ResetPrediction()
+    {
+        m_VisualOffset = Vector3.zero;
+
+        if (m_VisualRoot != null)
+            m_VisualRoot.localPosition = m_InitialLocalPosition;
+    }
+
     private void ApplyVisualOffset()
     {
         Vector3 localOffset =
@@ -135,12 +166,9 @@ public class PlayerMovementPrediction : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
-        if (m_VisualRoot != null)
-        {
-            m_VisualRoot.localPosition =
-                m_InitialLocalPosition;
-        }
+        if (m_PlayerHealth != null)
+            m_PlayerHealth.DeathStateChanged -= OnDeathStateChanged;
 
-        m_VisualOffset = Vector3.zero;
+        ResetPrediction();
     }
 }

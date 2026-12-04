@@ -2,6 +2,7 @@
 using Unity.Netcode;
 using UnityEngine;
 
+[RequireComponent(typeof(PlayerHealth))]
 public class PlayerCombatNetwork : NetworkBehaviour
 {
     [Header("References")]
@@ -19,16 +20,18 @@ public class PlayerCombatNetwork : NetworkBehaviour
     [SerializeField, Min(0f)]
     private float m_MinAimAngle = 1.5f;
 
+    private PlayerHealth m_PlayerHealth;
+
     private float m_NextAimSendTime;
     private Vector3 m_LastSentAimDirection;
     private bool m_HasSentAimDirection;
 
     private float m_NextServerFireTime;
 
-    #region Unity Lifecycle
-
     private void Awake()
     {
+        m_PlayerHealth = GetComponent<PlayerHealth>();
+
         if (m_WeaponManager == null)
             m_WeaponManager = GetComponent<PlayerWeaponManager>();
 
@@ -39,13 +42,11 @@ public class PlayerCombatNetwork : NetworkBehaviour
             m_PlayerMovement = GetComponent<NetworkPlayerMovement>();
     }
 
-    #endregion
-
     #region Aiming
 
     public void SendAimDirection(Vector3 aimDirection)
     {
-        if (!IsOwner || !IsSpawned)
+        if (!IsOwner || !IsSpawned || IsPlayerDead)
             return;
 
         aimDirection.y = 0f;
@@ -79,8 +80,17 @@ public class PlayerCombatNetwork : NetworkBehaviour
     }
 
     [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
-    private void SubmitAimDirectionRpc(Vector3 aimDirection)
+    private void SubmitAimDirectionRpc(
+        Vector3 aimDirection,
+        RpcParams rpcParams = default)
     {
+        if (!IsServer ||
+            IsPlayerDead ||
+            rpcParams.Receive.SenderClientId != OwnerClientId)
+        {
+            return;
+        }
+
         aimDirection.y = 0f;
 
         if (aimDirection.sqrMagnitude < 0.001f)
@@ -97,11 +107,13 @@ public class PlayerCombatNetwork : NetworkBehaviour
 
     public void RequestShoot(Vector3 aimDirection)
     {
-        if (!IsOwner || !IsSpawned)
+        if (!IsOwner ||
+            !IsSpawned ||
+            IsPlayerDead ||
+            aimDirection.sqrMagnitude < 0.001f)
+        {
             return;
-
-        if (aimDirection.sqrMagnitude < 0.001f)
-            return;
+        }
 
         ShootServerRpc(aimDirection.normalized);
     }
@@ -111,12 +123,25 @@ public class PlayerCombatNetwork : NetworkBehaviour
     #region Server Shooting
 
     [Rpc(SendTo.Server)]
-    private void ShootServerRpc(Vector3 aimDirection)
+    private void ShootServerRpc(
+        Vector3 aimDirection,
+        RpcParams rpcParams = default)
     {
-        if (!IsServer || m_WeaponManager == null)
+        if (!IsServer ||
+            IsPlayerDead ||
+            m_WeaponManager == null)
+        {
+            return;
+        }
+
+        ulong attackerClientId =
+            rpcParams.Receive.SenderClientId;
+
+        if (attackerClientId != OwnerClientId)
             return;
 
-        WeaponData weaponData = m_WeaponManager.EquippedWeaponData;
+        WeaponData weaponData =
+            m_WeaponManager.EquippedWeaponData;
 
         if (weaponData == null || weaponData.FireRate <= 0f)
             return;
@@ -133,7 +158,8 @@ public class PlayerCombatNetwork : NetworkBehaviour
         if (!m_WeaponManager.TryConsumeEquippedAmmo())
             return;
 
-        m_NextServerFireTime = Time.time + weaponData.FireRate;
+        m_NextServerFireTime =
+            Time.time + weaponData.FireRate;
 
         Vector3 shootOrigin = GetShootOrigin();
 
@@ -164,7 +190,6 @@ public class PlayerCombatNetwork : NetworkBehaviour
         {
             Transform hitTransform = hit.collider.transform;
 
-            // Ignore colliders belonging to the shooter.
             if (hitTransform == transform ||
                 hitTransform.IsChildOf(transform))
             {
@@ -187,7 +212,8 @@ public class PlayerCombatNetwork : NetworkBehaviour
             hitTarget = ProcessHit(
                 closestHit,
                 aimDirection,
-                weaponData
+                weaponData,
+                attackerClientId
             );
         }
 
@@ -201,6 +227,9 @@ public class PlayerCombatNetwork : NetworkBehaviour
             weaponData.RecoilDistance
         );
     }
+
+    private bool IsPlayerDead =>
+        m_PlayerHealth != null && m_PlayerHealth.IsDead;
 
     private Vector3 GetShootOrigin()
     {
@@ -219,7 +248,8 @@ public class PlayerCombatNetwork : NetworkBehaviour
     private bool ProcessHit(
         RaycastHit hit,
         Vector3 aimDirection,
-        WeaponData weaponData)
+        WeaponData weaponData,
+        ulong attackerClientId)
     {
         IDamageable damageable =
             hit.collider.GetComponentInParent<IDamageable>();
@@ -233,7 +263,18 @@ public class PlayerCombatNetwork : NetworkBehaviour
         if (damageable != null)
         {
             int damage = Mathf.RoundToInt(weaponData.Damage);
-            damageable.TakeDamage(damage);
+
+            if (damageable is ZombieHealth zombieHealth)
+            {
+                zombieHealth.TakeDamage(
+                    damage,
+                    attackerClientId
+                );
+            }
+            else
+            {
+                damageable.TakeDamage(damage);
+            }
         }
 
         if (knockback != null)
@@ -263,7 +304,7 @@ public class PlayerCombatNetwork : NetworkBehaviour
         int weaponIndex,
         float recoilDistance)
     {
-        if (m_PlayerShooting == null)
+        if (IsPlayerDead || m_PlayerShooting == null)
             return;
 
         m_PlayerShooting.PlayShotEffects(

@@ -1,9 +1,15 @@
 
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
 public class LevelProgressionManager : NetworkBehaviour
 {
+    public static event Action<LevelProgressionManager> ManagerSpawned;
+    public static event Action<LevelProgressionManager> ManagerDespawned;
+
+    public event Action StateChanged;
+
     [Header("Kill Progression")]
     [SerializeField, Min(1)]
     private int m_StartingKillTarget = 20;
@@ -29,9 +35,16 @@ public class LevelProgressionManager : NetworkBehaviour
             NetworkVariableWritePermission.Server
         );
 
-    public int CurrentLevel => m_CurrentLevel.Value;
+    private readonly NetworkVariable<int> m_CurrentWave =
+        new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
 
+    public int CurrentLevel => m_CurrentLevel.Value;
     public int KillsThisLevel => m_KillsThisLevel.Value;
+    public int CurrentWave => m_CurrentWave.Value;
 
     public int KillTarget =>
         m_StartingKillTarget +
@@ -55,21 +68,50 @@ public class LevelProgressionManager : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        Debug.Log(
-            $"[LevelProgressionManager] OnNetworkSpawn called. " +
-            $"IsServer: {IsServer}, IsSpawned: {IsSpawned}"
-        );
+        m_CurrentLevel.OnValueChanged += OnProgressChanged;
+        m_KillsThisLevel.OnValueChanged += OnProgressChanged;
+        m_CurrentWave.OnValueChanged += OnProgressChanged;
 
-        if (!IsServer)
+        if (IsServer)
+        {
+            m_CurrentLevel.Value = 1;
+            m_KillsThisLevel.Value = 0;
+            m_CurrentWave.Value = 0;
+
+            m_BossesRequiredThisLevel = 0;
+            m_BossesDefeatedThisLevel = 0;
+
+            Debug.Log("Level progression started. Level 1.");
+        }
+
+        ManagerSpawned?.Invoke(this);
+        StateChanged?.Invoke();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        m_CurrentLevel.OnValueChanged -= OnProgressChanged;
+        m_KillsThisLevel.OnValueChanged -= OnProgressChanged;
+        m_CurrentWave.OnValueChanged -= OnProgressChanged;
+
+        ManagerDespawned?.Invoke(this);
+    }
+
+    private void OnProgressChanged(int previousValue, int newValue)
+    {
+        StateChanged?.Invoke();
+    }
+
+    // --------------------------------------------------
+    // WAVE
+    // --------------------------------------------------
+
+    public void SetCurrentWave(int wave)
+    {
+        if (!IsServer || !IsSpawned)
             return;
 
-        m_CurrentLevel.Value = 1;
-        m_KillsThisLevel.Value = 0;
-
-        m_BossesRequiredThisLevel = 0;
-        m_BossesDefeatedThisLevel = 0;
-
-        Debug.Log("Level progression started. Level 1.");
+        m_CurrentWave.Value = Mathf.Max(0, wave);
     }
 
     // --------------------------------------------------
@@ -116,6 +158,8 @@ public class LevelProgressionManager : NetworkBehaviour
             $"{m_BossesRequiredThisLevel}."
         );
 
+        StateChanged?.Invoke();
+
         TryAdvanceLevel();
     }
 
@@ -150,6 +194,8 @@ public class LevelProgressionManager : NetworkBehaviour
             $"{m_BossesRequiredThisLevel} bosses defeated."
         );
 
+        StateChanged?.Invoke();
+
         TryAdvanceLevel();
     }
 
@@ -173,10 +219,10 @@ public class LevelProgressionManager : NetworkBehaviour
         m_CurrentLevel.Value++;
         m_KillsThisLevel.Value = 0;
 
-        // The next level starts without a boss requirement.
-        // ZombieSpawner will configure it when its first wave starts.
         m_BossesRequiredThisLevel = 0;
         m_BossesDefeatedThisLevel = 0;
+
+        StateChanged?.Invoke();
 
         Debug.Log(
             $"Advanced to Level {CurrentLevel}! " +

@@ -5,7 +5,6 @@ using UnityEngine;
 public class PlayerMovementMotor : MonoBehaviour
 {
     private CharacterController m_Controller;
-
     private float m_VerticalVelocity;
 
     private const float Gravity = -20f;
@@ -41,6 +40,9 @@ public class PlayerMovementMotor : MonoBehaviour
         float moveSpeed,
         float deltaTime)
     {
+        if (m_Controller == null || !m_Controller.enabled)
+            return;
+
         worldDirection.y = 0f;
 
         if (worldDirection.sqrMagnitude > 1f)
@@ -55,5 +57,10 @@ public class PlayerMovementMotor : MonoBehaviour
         velocity.y = m_VerticalVelocity;
 
         m_Controller.Move(velocity * deltaTime);
+    }
+
+    public void StopMovement()
+    {
+        m_VerticalVelocity = 0f;
     }
 }

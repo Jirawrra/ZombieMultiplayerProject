@@ -16,7 +16,7 @@ MonoBehaviour:
   AttackRange: 3
   AttackCooldown: 1.2
   MoveSpeed: 3.5
-  DetectionRange: 12
+  DetectionRange: 15
   TargetCheckInterval: 0.35
   FieldOfViewAngle: 120
   VisionBlockerMask:

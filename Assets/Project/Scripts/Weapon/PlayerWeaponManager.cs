@@ -17,7 +17,6 @@ public struct NetworkWeaponEntry :
         CurrentAmmo = currentAmmo;
     }
 
-
     public void NetworkSerialize<T>(BufferSerializer<T> serializer)
         where T : IReaderWriter
     {
@@ -32,6 +31,7 @@ public struct NetworkWeaponEntry :
     }
 }
 
+[RequireComponent(typeof(PlayerHealth))]
 public class PlayerWeaponManager : NetworkBehaviour
 {
     [Header("Weapon Setup")]
@@ -39,8 +39,8 @@ public class PlayerWeaponManager : NetworkBehaviour
     [SerializeField] private Transform m_WeaponSocket;
     [SerializeField] private int m_StartingWeaponIndex = -1;
 
-
     public event Action WeaponStateChanged;
+
     public static event Action<PlayerWeaponManager> LocalOwnerSpawned;
     public static event Action<PlayerWeaponManager> LocalOwnerDespawned;
 
@@ -57,7 +57,11 @@ public class PlayerWeaponManager : NetworkBehaviour
             NetworkVariableWritePermission.Server
         );
 
+    private PlayerHealth m_PlayerHealth;
     private GameObject m_EquippedWeaponObject;
+
+    private bool IsPlayerDead =>
+        m_PlayerHealth != null && m_PlayerHealth.IsDead;
 
     public WeaponData EquippedWeaponData =>
         GetWeaponAtInventoryIndex(m_EquippedIndex.Value);
@@ -74,6 +78,10 @@ public class PlayerWeaponManager : NetworkBehaviour
 
     public int WeaponCount => m_Inventory.Count;
 
+    private void Awake()
+    {
+        m_PlayerHealth = GetComponent<PlayerHealth>();
+    }
 
     public override void OnNetworkSpawn()
     {
@@ -101,9 +109,8 @@ public class PlayerWeaponManager : NetworkBehaviour
         DestroyEquippedWeapon();
     }
 
-
     private void OnInventoryChanged(
-     NetworkListEvent<NetworkWeaponEntry> changeEvent)
+        NetworkListEvent<NetworkWeaponEntry> changeEvent)
     {
         NotifyWeaponStateChanged();
     }
@@ -113,11 +120,15 @@ public class PlayerWeaponManager : NetworkBehaviour
         WeaponStateChanged?.Invoke();
     }
 
-
     private void Update()
     {
-        if (!IsSpawned || !IsOwner || Keyboard.current == null)
+        if (!IsSpawned ||
+            !IsOwner ||
+            IsPlayerDead ||
+            Keyboard.current == null)
+        {
             return;
+        }
 
         if (Keyboard.current.eKey.wasPressedThisFrame)
         {
@@ -146,8 +157,17 @@ public class PlayerWeaponManager : NetworkBehaviour
     }
 
     [Rpc(SendTo.Server)]
-    private void CycleWeaponServerRpc(int direction)
+    private void CycleWeaponServerRpc(
+        int direction,
+        RpcParams rpcParams = default)
     {
+        if (!IsServer ||
+            IsPlayerDead ||
+            rpcParams.Receive.SenderClientId != OwnerClientId)
+        {
+            return;
+        }
+
         if (direction != 1 && direction != -1)
             return;
 
@@ -171,15 +191,18 @@ public class PlayerWeaponManager : NetworkBehaviour
 
     public bool TryAddWeapon(int weaponIndex, int ammoAmount)
     {
-        if (!IsServer || !IsValidWeaponIndex(weaponIndex))
+        if (!IsServer ||
+            IsPlayerDead ||
+            !IsValidWeaponIndex(weaponIndex))
+        {
             return false;
+        }
 
         WeaponData data = m_WeaponCatalog.GetWeapon(weaponIndex);
 
         if (data == null)
             return false;
 
-        // A duplicate weapon adds ammo to the existing entry.
         for (int i = 0; i < m_Inventory.Count; i++)
         {
             NetworkWeaponEntry entry = m_Inventory[i];
@@ -202,7 +225,6 @@ public class PlayerWeaponManager : NetworkBehaviour
             return true;
         }
 
-        // A new weapon is added and automatically equipped.
         int startingAmmo = Mathf.Clamp(
             ammoAmount,
             0,
@@ -220,12 +242,14 @@ public class PlayerWeaponManager : NetworkBehaviour
     public bool TryConsumeEquippedAmmo()
     {
         if (!IsServer ||
+            IsPlayerDead ||
             !IsValidInventoryIndex(m_EquippedIndex.Value))
         {
             return false;
         }
 
-        NetworkWeaponEntry entry = m_Inventory[m_EquippedIndex.Value];
+        NetworkWeaponEntry entry =
+            m_Inventory[m_EquippedIndex.Value];
 
         if (entry.CurrentAmmo <= 0)
             return false;
@@ -267,7 +291,6 @@ public class PlayerWeaponManager : NetworkBehaviour
         return m_WeaponCatalog != null &&
                m_WeaponCatalog.GetWeapon(index) != null;
     }
-
 
     private void OnEquippedIndexChanged(
         int previousValue,
@@ -340,6 +363,4 @@ public class PlayerWeaponManager : NetworkBehaviour
 
         return false;
     }
-
-
 }

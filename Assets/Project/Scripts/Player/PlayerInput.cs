@@ -2,17 +2,38 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+[RequireComponent(typeof(PlayerHealth))]
 public class PlayerInput : MonoBehaviour
 {
     public Vector2 MoveInput { get; private set; }
     public bool SprintHeld { get; private set; }
     public bool DashPressed { get; private set; }
 
+    private PlayerHealth m_PlayerHealth;
+
+    private void Awake()
+    {
+        m_PlayerHealth = GetComponent<PlayerHealth>();
+    }
+
     private void Update()
     {
+        if (m_PlayerHealth == null || m_PlayerHealth.IsDead)
+        {
+            ClearInput();
+            return;
+        }
+
         ReadMovementInput();
         ReadSprintInput();
         ReadDashInput();
+    }
+
+    private void ClearInput()
+    {
+        MoveInput = Vector2.zero;
+        SprintHeld = false;
+        DashPressed = false;
     }
 
     private void ReadMovementInput()
