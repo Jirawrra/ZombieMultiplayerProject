@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0930ee89217bfcf44b8b0683fbc6e7a3, type: 3}
   m_Name: RunnerZombieConfig
   m_EditorClassIdentifier: Assembly-CSharp::ZombieConfig
-  AttackDamage: 10
-  AttackRange: 1.5
-  AttackCooldown: 1.2
-  MoveSpeed: 5
+  AttackDamage: 8
+  AttackRange: 3
+  AttackCooldown: 0.8
+  MoveSpeed: 8
   DetectionRange: 15
   TargetCheckInterval: 0.35
   FieldOfViewAngle: 120

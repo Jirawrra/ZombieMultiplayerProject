@@ -81,10 +81,21 @@ public class PlayerDeathUI : MonoBehaviour
             m_RightButton.onClick.RemoveListener(SpectateNext);
     }
 
+    // --------------------------------------------------
+    // UPDATE
+    // --------------------------------------------------
+
     private void Update()
     {
         if (!m_IsDead)
             return;
+
+        // Stop spectator logic after network disconnection.
+        if (!IsNetworkAvailable())
+        {
+            HandleNetworkUnavailable();
+            return;
+        }
 
         if (Keyboard.current != null &&
             Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -106,6 +117,36 @@ public class PlayerDeathUI : MonoBehaviour
                 SetNoLivingPlayers();
             }
         }
+    }
+
+    // --------------------------------------------------
+    // NETWORK VALIDATION
+    // --------------------------------------------------
+
+    private bool IsNetworkAvailable()
+    {
+        NetworkManager networkManager = NetworkManager.Singleton;
+
+        return networkManager != null &&
+               networkManager.IsListening &&
+               networkManager.IsClient &&
+               networkManager.SpawnManager != null;
+    }
+
+    private void HandleNetworkUnavailable()
+    {
+        Debug.Log(
+            "[PlayerDeathUI] Network unavailable. Stopping spectator mode."
+        );
+
+        m_IsDead = false;
+        m_CurrentTarget = null;
+        m_LivingPlayers.Clear();
+
+        UpdateArrowButtons();
+
+        if (m_DeathPanel != null)
+            m_DeathPanel.SetActive(false);
     }
 
     // --------------------------------------------------
@@ -167,12 +208,17 @@ public class PlayerDeathUI : MonoBehaviour
     private void OnDeathStateChanged(bool isDead)
     {
         if (isDead)
+        {
             ShowDeathScreen();
+        }
     }
 
     private void ShowDeathScreen()
     {
         if (m_IsDead)
+            return;
+
+        if (!IsNetworkAvailable())
             return;
 
         m_IsDead = true;
@@ -217,18 +263,14 @@ public class PlayerDeathUI : MonoBehaviour
     {
         m_LivingPlayers.Clear();
 
-        NetworkManager networkManager =
-            NetworkManager.Singleton;
-
-        if (networkManager == null ||
-            networkManager.SpawnManager == null)
+        if (!IsNetworkAvailable())
         {
-            Debug.LogWarning(
-                "[PlayerDeathUI] NetworkManager or SpawnManager missing."
-            );
-
+            UpdateArrowButtons();
             return;
         }
+
+        NetworkManager networkManager =
+            NetworkManager.Singleton;
 
         foreach (NetworkObject networkObject in
                  networkManager.SpawnManager.SpawnedObjectsList)
@@ -259,10 +301,6 @@ public class PlayerDeathUI : MonoBehaviour
             (a, b) => a.OwnerClientId.CompareTo(b.OwnerClientId)
         );
 
-        Debug.Log(
-            $"[PlayerDeathUI] Found {m_LivingPlayers.Count} living teammates."
-        );
-
         UpdateArrowButtons();
     }
 
@@ -274,11 +312,8 @@ public class PlayerDeathUI : MonoBehaviour
     {
         Debug.Log("[PlayerDeathUI] NEXT BUTTON CLICKED.");
 
-        if (!m_IsDead)
-        {
-            Debug.LogWarning("[PlayerDeathUI] Local player is not dead.");
+        if (!m_IsDead || !IsNetworkAvailable())
             return;
-        }
 
         RefreshLivingPlayers();
 
@@ -304,11 +339,8 @@ public class PlayerDeathUI : MonoBehaviour
     {
         Debug.Log("[PlayerDeathUI] PREVIOUS BUTTON CLICKED.");
 
-        if (!m_IsDead)
-        {
-            Debug.LogWarning("[PlayerDeathUI] Local player is not dead.");
+        if (!m_IsDead || !IsNetworkAvailable())
             return;
-        }
 
         RefreshLivingPlayers();
 
@@ -337,6 +369,9 @@ public class PlayerDeathUI : MonoBehaviour
 
     private void SetSpectateTarget(PlayerHealth target)
     {
+        if (!IsNetworkAvailable())
+            return;
+
         if (target == null || !target.IsSpawned || target.IsDead)
             return;
 
@@ -389,7 +424,10 @@ public class PlayerDeathUI : MonoBehaviour
 
     private void UpdateArrowButtons()
     {
-        bool canSwitch = m_IsDead && m_LivingPlayers.Count > 1;
+        bool canSwitch =
+            m_IsDead &&
+            IsNetworkAvailable() &&
+            m_LivingPlayers.Count > 1;
 
         if (m_LeftButton != null)
             m_LeftButton.interactable = canSwitch;
@@ -412,6 +450,16 @@ public class PlayerDeathUI : MonoBehaviour
 
             return;
         }
+
+        // Hide spectator UI while leaving.
+        if (m_DeathPanel != null)
+            m_DeathPanel.SetActive(false);
+
+        m_IsDead = false;
+        m_CurrentTarget = null;
+        m_LivingPlayers.Clear();
+
+        UpdateArrowButtons();
 
         m_SessionManager.ReturnToLobby();
     }

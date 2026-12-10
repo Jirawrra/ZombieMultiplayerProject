@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0930ee89217bfcf44b8b0683fbc6e7a3, type: 3}
   m_Name: TankZombieConfig
   m_EditorClassIdentifier: Assembly-CSharp::ZombieConfig
-  AttackDamage: 10
-  AttackRange: 1.5
+  AttackDamage: 12
+  AttackRange: 4
   AttackCooldown: 1.2
   MoveSpeed: 4
-  DetectionRange: 10
+  DetectionRange: 15
   TargetCheckInterval: 0.35
   FieldOfViewAngle: 120
   VisionBlockerMask:

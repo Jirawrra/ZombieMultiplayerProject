@@ -17,7 +17,7 @@ MonoBehaviour:
   Damage: 50
   FireRate: 0.15
   ShootRange: 30
-  m_WeaponIcon: {fileID: -4750761433519615375, guid: 479d3ec7449d3f84ba117a88ed098543, type: 3}
+  m_WeaponIcon: {fileID: 21300000, guid: a603fb57094e1ec439077ba8e69256d4, type: 3}
   MaxAmmo: 800
   StartingAmmo: 80
   AmmoPickupAmount: 60
